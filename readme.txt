@@ -139,6 +139,8 @@ This plugin sends error reports to NoPanic, a hosted error monitoring service by
 
 The environment variable `NOPANIC_ENDPOINT` overrides the ingest URL, for example for self-hosting or testing.
 
+Reports are sent with the HTTP API of WordPress, so the proxy settings of your site apply. If your site blocks external requests with `WP_HTTP_BLOCK_EXTERNAL`, add `ingest.nopanic.app` to `WP_ACCESSIBLE_HOSTS`, or NoPanic cannot send anything.
+
 Code in a theme or plugin can add more with the `nopanic_context` and `nopanic_before_send` filters, and the site owner decides what that is.
 
 **When.** Only when a project key is set and the current stage is one of the stages that report. A report is then sent when an error occurs on the site: an uncaught exception, a fatal error, a PHP warning (unless you switch that off) or an exception passed to `nopanic_report()`. A report is also sent when you click "Send test report" or run `wp nopanic test`, which sends a test exception, and `wp nopanic deploy` sends the version and commit of a deploy. Nothing is sent in any other case, and nothing is sent without a key.

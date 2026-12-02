@@ -117,9 +117,9 @@ final class WordPressSenderTest extends WP_UnitTestCase {
 	}
 
 	/**
-	 * When the HTTP API throws, for example from another plugin's filter, the default sender of the client posts instead.
+	 * When the HTTP API throws before sending, for example from another plugin's filter, nothing is sent.
 	 */
-	public function test_a_throwing_http_api_falls_back_to_the_default_sender(): void {
+	public function test_a_throwing_http_api_before_sending_sends_nothing(): void {
 		$ingest = new IngestServer();
 
 		add_filter(
@@ -129,10 +129,24 @@ final class WordPressSenderTest extends WP_UnitTestCase {
 			}
 		);
 
-		$response = ( new WordPressSender() )->send( $ingest->url(), array( 'X-NoPanic-Key' => 'np_wp' ), '{}', 2.0 );
+		$this->assertNull( ( new WordPressSender() )->send( $ingest->url(), array( 'X-NoPanic-Key' => 'np_wp' ), '{}', 2.0 ) );
+		$this->assertCount( 0, $ingest->requests() );
+	}
 
-		$this->assertInstanceOf( Response::class, $response );
-		$this->assertSame( 202, $response->status );
+	/**
+	 * When the HTTP API throws after the request went out, the report is not sent a second time.
+	 */
+	public function test_a_throwing_http_api_after_sending_does_not_send_again(): void {
+		$ingest = new IngestServer();
+
+		add_action(
+			'http_api_debug',
+			static function (): void {
+				throw new RuntimeException( 'Broken HTTP logger' );
+			}
+		);
+
+		$this->assertNull( ( new WordPressSender() )->send( $ingest->url(), array( 'X-NoPanic-Key' => 'np_wp' ), '{}', 2.0 ) );
 		$this->assertCount( 1, $ingest->requests() );
 	}
 

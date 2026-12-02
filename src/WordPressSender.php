@@ -15,7 +15,9 @@ use Throwable;
 /**
  * Posts with wp_remote_post(), so the proxy settings, the CA bundle and WP_HTTP_BLOCK_EXTERNAL of
  * the site apply. Not wp_safe_remote_post(): the endpoint is set by the site owner, and may be a
- * local address. Falls back to the sender of the client when the HTTP API is missing or throws.
+ * local address. Falls back to the sender of the client only when the HTTP API does not exist yet.
+ * When the HTTP API throws, the report counts as not sent: the request may already have gone out,
+ * and sending it again would report the error twice.
  */
 final class WordPressSender implements Sender {
 
@@ -45,7 +47,7 @@ final class WordPressSender implements Sender {
 				)
 			);
 		} catch ( Throwable $e ) {
-			return $this->send_without_wordpress( $url, $headers, $body, $timeout_seconds );
+			return null;
 		}
 
 		try {
