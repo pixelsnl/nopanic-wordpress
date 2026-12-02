@@ -32,4 +32,8 @@ require_once __DIR__ . '/src/Autoloader.php';
 require_once __DIR__ . '/src/functions.php';
 
 \NoPanic\WordPress\Autoloader::register( __DIR__ );
+if ( function_exists( 'register_deactivation_hook' ) ) {
+	register_deactivation_hook( NOPANIC_PLUGIN_FILE, array( '\NoPanic\WordPress\Admin\Loader', 'remove_on_deactivation' ) );
+}
+
 \NoPanic\WordPress\Plugin::boot();

@@ -65,6 +65,7 @@ final class Plugin {
 			if ( is_admin() ) {
 				Admin\SettingsPage::register();
 				Admin\Notices::register();
+				Admin\Loader::register();
 			}
 
 			$settings = Settings::current();

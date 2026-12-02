@@ -3,6 +3,7 @@
 	<description>WordPress Coding Standards for the NoPanic plugin.</description>
 
 	<file>nopanic.php</file>
+	<file>uninstall.php</file>
 	<file>src</file>
 	<file>rector.php</file>
 	<file>tests</file>
