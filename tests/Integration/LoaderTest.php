@@ -181,6 +181,56 @@ final class LoaderTest extends WP_UnitTestCase {
 	}
 
 	/**
+	 * The loader and the normal plugin load both load nopanic.php: no redeclaration, no warning, one boot.
+	 */
+	public function test_loading_the_plugin_twice_boots_once(): void {
+		$plugin_file = dirname( NOPANIC_PLUGIN_FILE ) . '/nopanic.php';
+		$plugins     = dirname( dirname( $plugin_file ) );
+
+		$this->assertSame( 'nopanic', basename( dirname( $plugin_file ) ) );
+
+		$directory = sys_get_temp_dir() . '/nopanic-double-' . wp_generate_password( 8, false );
+		mkdir( $directory );
+		$this->directories[] = $directory;
+
+		$loader = $directory . '/loader.php';
+		file_put_contents( $loader, ( new Loader() )->contents() );
+
+		$runner = $directory . '/runner.php';
+		file_put_contents(
+			$runner,
+			'<?php error_reporting( E_ALL ); ini_set( "display_errors", "1" );'
+			. ' define( "ABSPATH", "/" ); define( "WP_PLUGIN_DIR", ' . var_export( $plugins, true ) . ' );'
+			. ' $hooks = 0;'
+			. ' function get_option( $name, $default = false ) { return "active_plugins" === $name ? array( "nopanic/nopanic.php" ) : $default; }'
+			. ' function is_multisite() { return false; }'
+			. ' function add_action() { global $hooks; $hooks++; return true; }'
+			. ' function is_admin() { return false; }'
+			. ' function wp_get_environment_type() { return "production"; }'
+			. ' require ' . var_export( $loader, true ) . ';'
+			. ' include_once ' . var_export( $plugin_file, true ) . ';'
+			. ' echo "hooks:" . $hooks . "|boot:" . ( class_exists( "NoPanic\\WordPress\\Plugin", false ) ? "yes" : "no" );'
+		);
+
+		$output = (string) shell_exec( escapeshellarg( PHP_BINARY ) . ' ' . escapeshellarg( $runner ) . ' 2>&1' );
+
+		$this->assertSame( 'hooks:2|boot:yes', $output );
+	}
+
+	/**
+	 * Other operations than install and remove do nothing.
+	 */
+	public function test_an_unknown_operation_does_nothing(): void {
+		wp_set_current_user( self::factory()->user->create( array( 'role' => 'administrator' ) ) );
+		$_REQUEST['_wpnonce'] = wp_create_nonce( Loader::ACTION );
+		$_POST['operation']   = 'something';
+
+		Loader::process_request();
+
+		$this->assertFalse( ( new Loader() )->isInstalled() );
+	}
+
+	/**
 	 * Submitting the button installs and removes, and tells the result once.
 	 */
 	public function test_the_button_installs_and_removes(): void {
@@ -254,14 +304,15 @@ final class LoaderTest extends WP_UnitTestCase {
 	public function test_a_failed_write_shows_the_manual_instructions(): void {
 		wp_set_current_user( self::factory()->user->create( array( 'role' => 'administrator' ) ) );
 		Loader::register();
-		set_transient(
-			Loader::result_key(),
+		SettingsPage::store_result(
 			array(
 				'ok'      => false,
 				'message' => 'Could not write.',
-				'manual'  => true,
-			),
-			MINUTE_IN_SECONDS
+				'manual'  => array(
+					'path'     => Loader::path(),
+					'contents' => ( new Loader() )->contents(),
+				),
+			)
 		);
 
 		$html = $this->render_screen();
@@ -270,7 +321,7 @@ final class LoaderTest extends WP_UnitTestCase {
 		$this->assertStringContainsString( '<pre', $html );
 		$this->assertStringContainsString( 'Plugin Name: NoPanic early loader', $html );
 		$this->assertStringContainsString( 'WP_PLUGIN_DIR . &#039;/nopanic/nopanic.php&#039;', $html );
-		$this->assertFalse( get_transient( Loader::result_key() ) );
+		$this->assertStringNotContainsString( 'Could not write.', $this->render_screen() );
 	}
 
 	/**
@@ -293,7 +344,7 @@ final class LoaderTest extends WP_UnitTestCase {
 		update_option( Settings::OPTION, array( 'key' => 'np_x' ) );
 		update_user_meta( $user_id, Notices::DISMISSED_META, '1' );
 		set_transient( 'nopanic_test_result_' . $user_id, array( 'ok' => true ), HOUR_IN_SECONDS );
-		set_transient( Loader::result_key(), array( 'ok' => true ), HOUR_IN_SECONDS );
+		SettingsPage::store_result( array( 'ok' => true ) );
 		set_transient( 'other_transient', 'keep', HOUR_IN_SECONDS );
 		( new Loader() )->install();
 
@@ -308,7 +359,7 @@ final class LoaderTest extends WP_UnitTestCase {
 		$this->assertFalse( get_option( Settings::OPTION ) );
 		$this->assertSame( '', get_user_meta( $user_id, Notices::DISMISSED_META, true ) );
 		$this->assertFalse( get_transient( 'nopanic_test_result_' . $user_id ) );
-		$this->assertFalse( get_transient( Loader::result_key() ) );
+		$this->assertFalse( get_transient( 'nopanic_test_result_' . get_current_user_id() ) );
 		$this->assertSame( 'keep', get_transient( 'other_transient' ) );
 		$this->assertFalse( ( new Loader() )->isInstalled() );
 	}

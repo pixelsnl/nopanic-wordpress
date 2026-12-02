@@ -181,8 +181,16 @@ final class SettingsPage {
 			wp_die( esc_html__( 'You do not have permission to do this.', 'nopanic' ), 403 );
 		}
 
-		$result = Diagnostics::sendTestReport( Settings::current() );
+		self::store_result( Diagnostics::sendTestReport( Settings::current() ) );
+	}
 
+	/**
+	 * Keeps the result of an action for the current user, to show once as a notice.
+	 *
+	 * @param array{ok?: bool, message?: string, manual?: array{path: string, contents: string}} $result The result. The optional manual block shows a file to place by hand.
+	 * @return void
+	 */
+	public static function store_result( array $result ): void {
 		set_transient( self::result_key(), $result, MINUTE_IN_SECONDS );
 	}
 
@@ -221,6 +229,17 @@ final class SettingsPage {
 			esc_attr( ! empty( $result['ok'] ) ? 'notice-success' : 'notice-error' ),
 			esc_html( (string) $result['message'] )
 		);
+
+		if ( isset( $result['manual'] ) && is_array( $result['manual'] ) && isset( $result['manual']['path'], $result['manual']['contents'] ) ) {
+			echo '<p>' . esc_html(
+				sprintf(
+					/* translators: %s: path of a file, such as /var/www/wp-content/mu-plugins/nopanic-loader.php. */
+					__( 'Create the file %s with this content. On Bedrock, the folder is web/app/mu-plugins.', 'nopanic' ),
+					(string) $result['manual']['path']
+				)
+			) . '</p>';
+			echo '<pre>' . esc_html( (string) $result['manual']['contents'] ) . '</pre>';
+		}
 	}
 
 	/**

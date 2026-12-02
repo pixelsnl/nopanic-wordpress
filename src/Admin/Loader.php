@@ -168,6 +168,10 @@ PHP;
 		$loader    = new self();
 		$operation = isset( $_POST['operation'] ) ? sanitize_key( wp_unslash( $_POST['operation'] ) ) : '';
 
+		if ( 'remove' !== $operation && 'install' !== $operation ) {
+			return;
+		}
+
 		if ( 'remove' === $operation ) {
 			$result = $loader->remove()
 				? array(
@@ -187,15 +191,18 @@ PHP;
 			$result = array(
 				'ok'      => false,
 				'message' => __( 'WordPress cannot write the early loader. Place the file yourself.', 'nopanic' ),
-				'manual'  => true,
+				'manual'  => array(
+					'path'     => self::path(),
+					'contents' => $loader->contents(),
+				),
 			);
 		}
 
-		set_transient( self::result_key(), $result, MINUTE_IN_SECONDS );
+		SettingsPage::store_result( $result );
 	}
 
 	/**
-	 * Action nopanic_settings_loader_section: the buttons, the result of the last action and the manual instructions.
+	 * Action nopanic_settings_loader_section: the explanation and the buttons. The result is shown by the settings screen.
 	 *
 	 * @return void
 	 */
@@ -205,8 +212,6 @@ PHP;
 
 			echo '<h2>' . esc_html__( 'Early loader', 'nopanic' ) . '</h2>';
 			echo '<p>' . esc_html__( 'NoPanic normally loads together with the other plugins, so it misses errors that happen while those load. The early loader is a small file in mu-plugins that loads NoPanic first. It does nothing when NoPanic is deleted or inactive.', 'nopanic' ) . '</p>';
-
-			self::render_result();
 
 			echo '<form method="post" action="' . esc_url( admin_url( 'admin-post.php' ) ) . '">';
 			echo '<input type="hidden" name="action" value="' . esc_attr( self::ACTION ) . '" />';
@@ -227,53 +232,6 @@ PHP;
 	}
 
 	/**
-	 * Shows the result of the last action as a notice, once, with the code to place by hand when writing failed.
-	 *
-	 * @return void
-	 */
-	private static function render_result(): void {
-		$result = get_transient( self::result_key() );
-
-		if ( false === $result ) {
-			return;
-		}
-
-		delete_transient( self::result_key() );
-
-		if ( ! is_array( $result ) || ! isset( $result['message'] ) ) {
-			return;
-		}
-
-		printf(
-			'<div class="notice %1$s inline"><p>%2$s</p></div>',
-			esc_attr( ! empty( $result['ok'] ) ? 'notice-success' : 'notice-error' ),
-			esc_html( (string) $result['message'] )
-		);
-
-		if ( empty( $result['manual'] ) ) {
-			return;
-		}
-
-		echo '<p>' . esc_html(
-			sprintf(
-				/* translators: %s: path of the file, such as /var/www/wp-content/mu-plugins/nopanic-loader.php. */
-				__( 'Create the file %s with this content. On Bedrock, this is web/app/mu-plugins/nopanic-loader.php.', 'nopanic' ),
-				self::path()
-			)
-		) . '</p>';
-		echo '<pre>' . esc_html( ( new self() )->contents() ) . '</pre>';
-	}
-
-	/**
-	 * The transient that holds the result for the current user.
-	 *
-	 * @return string
-	 */
-	public static function result_key(): string {
-		return 'nopanic_loader_result_' . get_current_user_id();
-	}
-
-	/**
 	 * The WordPress filesystem, or null when it needs credentials. The credentials form is never printed.
 	 *
 	 * @return \WP_Filesystem_Base|null
@@ -288,8 +246,12 @@ PHP;
 		$directory = dirname( self::path() );
 
 		ob_start();
-		$ready = WP_Filesystem( false, is_dir( $directory ) ? $directory : dirname( $directory ) );
-		ob_end_clean();
+
+		try {
+			$ready = WP_Filesystem( false, is_dir( $directory ) ? $directory : dirname( $directory ) );
+		} finally {
+			ob_end_clean();
+		}
 
 		return $ready && $wp_filesystem instanceof \WP_Filesystem_Base ? $wp_filesystem : null;
 	}
