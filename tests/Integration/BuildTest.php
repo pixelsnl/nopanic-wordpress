@@ -63,11 +63,32 @@ final class BuildTest extends WP_UnitTestCase {
 	}
 
 	/**
-	 * The client version constant is defined.
+	 * The client version constant is the version of nopanic/php in composer.lock.
 	 */
 	public function test_the_client_version_is_defined(): void {
+		$lock     = json_decode( (string) file_get_contents( dirname( __DIR__, 2 ) . '/composer.lock' ), true );
+		$versions = array();
+
+		foreach ( $lock['packages'] as $package ) {
+			$versions[ $package['name'] ] = $package['version'];
+		}
+
 		$this->assertTrue( defined( 'NOPANIC_CLIENT_VERSION' ) );
-		$this->assertNotSame( '', NOPANIC_CLIENT_VERSION );
+		$this->assertSame( $versions['nopanic/php'], NOPANIC_CLIENT_VERSION );
+	}
+
+	/**
+	 * The build replaces the placeholder of the client version, and finds nothing to replace in a changed file.
+	 */
+	public function test_the_build_sets_the_client_version_only_where_the_placeholder_is(): void {
+		require_once dirname( __DIR__, 2 ) . '/bin/client-version.php';
+
+		$source = (string) file_get_contents( dirname( __DIR__, 2 ) . '/src/ClientVersion.php' );
+		$built  = nopanic_set_client_version( $source, "1.2.0'" );
+
+		$this->assertIsString( $built );
+		$this->assertStringContainsString( "define( 'NOPANIC_CLIENT_VERSION', '1.2.0\\'' );", $built );
+		$this->assertNull( nopanic_set_client_version( str_replace( "'dev'", "'unknown'", $source ), '1.2.0' ) );
 	}
 
 	/**

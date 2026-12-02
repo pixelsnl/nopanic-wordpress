@@ -38,8 +38,12 @@ try {
 			)
 		) as $nopanic_site_id ) {
 			switch_to_blog( (int) $nopanic_site_id );
-			$nopanic_uninstall_site();
-			restore_current_blog();
+
+			try {
+				$nopanic_uninstall_site();
+			} finally {
+				restore_current_blog();
+			}
 		}
 	} else {
 		$nopanic_uninstall_site();

@@ -53,6 +53,10 @@ final class Loader {
 	 */
 	public function install(): bool {
 		try {
+			if ( ! self::canChangeFiles() ) {
+				return false;
+			}
+
 			$filesystem = self::filesystem();
 
 			if ( null === $filesystem ) {
@@ -69,6 +73,25 @@ final class Loader {
 		} catch ( Throwable $e ) {
 			return false;
 		}
+	}
+
+	/**
+	 * Whether the site lets plugins change files: not when DISALLOW_FILE_MODS is set or the filter
+	 * file_mod_allowed says no for the context nopanic_loader.
+	 *
+	 * @return bool
+	 */
+	public static function canChangeFiles(): bool { // phpcs:ignore WordPress.NamingConventions.ValidFunctionName.MethodNameInvalid
+		return ! function_exists( 'wp_is_file_mod_allowed' ) || wp_is_file_mod_allowed( self::ACTION );
+	}
+
+	/**
+	 * Whether the plugin is in the folder nopanic, which the early loader loads from.
+	 *
+	 * @return bool
+	 */
+	public static function isInExpectedFolder(): bool { // phpcs:ignore WordPress.NamingConventions.ValidFunctionName.MethodNameInvalid
+		return ! defined( 'NOPANIC_PLUGIN_FILE' ) || 'nopanic/nopanic.php' === plugin_basename( NOPANIC_PLUGIN_FILE );
 	}
 
 	/**
@@ -190,7 +213,9 @@ PHP;
 		} else {
 			$result = array(
 				'ok'      => false,
-				'message' => __( 'WordPress cannot write the early loader. Place the file yourself.', 'nopanic' ),
+				'message' => self::canChangeFiles()
+					? __( 'WordPress cannot write the early loader. Place the file yourself.', 'nopanic' )
+					: __( 'This site does not allow plugins to change files (DISALLOW_FILE_MODS). Place the early loader yourself.', 'nopanic' ),
 				'manual'  => array(
 					'path'     => self::path(),
 					'contents' => $loader->contents(),
@@ -212,6 +237,16 @@ PHP;
 
 			echo '<h2>' . esc_html__( 'Early loader', 'nopanic' ) . '</h2>';
 			echo '<p>' . esc_html__( 'NoPanic normally loads together with the other plugins, so it misses errors that happen while those load. The early loader is a small file in mu-plugins that loads NoPanic first. It does nothing when NoPanic is deleted or inactive.', 'nopanic' ) . '</p>';
+
+			if ( ! self::isInExpectedFolder() ) {
+				echo '<div class="notice notice-warning inline"><p>' . esc_html(
+					sprintf(
+						/* translators: %s: folder of the plugin, such as nopanic-main. */
+						__( 'The early loader only works when the plugin folder is named nopanic. This copy is in %s. Rename the folder to nopanic and activate the plugin again.', 'nopanic' ),
+						dirname( plugin_basename( NOPANIC_PLUGIN_FILE ) )
+					)
+				) . '</p></div>';
+			}
 
 			echo '<form method="post" action="' . esc_url( admin_url( 'admin-post.php' ) ) . '">';
 			echo '<input type="hidden" name="action" value="' . esc_attr( self::ACTION ) . '" />';

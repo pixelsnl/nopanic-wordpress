@@ -42,7 +42,7 @@ You need a NoPanic account and a project. [Create an account](https://nopanic.ap
 1. Go to Plugins > Add New, search for NoPanic, and click Install Now and then Activate.
 2. Go to Settings > NoPanic and paste your project key.
 3. Click Save Changes, and then Send test report. The result of the request is shown on the screen.
-4. Optional: click "Load NoPanic before other plugins" to place the early loader in `wp-content/mu-plugins`. The plugin then starts before all other plugins. When WordPress cannot write to that folder, the screen shows the file to create yourself.
+4. Optional: click "Load NoPanic before other plugins" to place the early loader in `wp-content/mu-plugins`. The plugin then starts before all other plugins. When WordPress cannot write to that folder, or the site disallows file changes with `DISALLOW_FILE_MODS`, the screen shows the file to create yourself. The early loader needs the plugin folder to be named `nopanic`.
 
 The plugin reports from the stages `production` and `staging`. The stage is the environment type of WordPress, which is `production` unless `WP_ENVIRONMENT_TYPE` or your host says otherwise, so a local or development site reports nothing by default.
 

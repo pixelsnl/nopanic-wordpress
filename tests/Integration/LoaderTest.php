@@ -325,6 +325,61 @@ final class LoaderTest extends WP_UnitTestCase {
 	}
 
 	/**
+	 * When the site disallows file changes, nothing is written and the screen shows the code to place by hand.
+	 */
+	public function test_disallowed_file_changes_show_the_manual_instructions(): void {
+		wp_set_current_user( self::factory()->user->create( array( 'role' => 'administrator' ) ) );
+		Loader::register();
+		$contexts = array();
+		add_filter(
+			'file_mod_allowed',
+			static function ( $allowed, $context ) use ( &$contexts ): bool {
+				$contexts[] = $context;
+
+				return false;
+			},
+			10,
+			2
+		);
+
+		$this->assertFalse( ( new Loader() )->install() );
+		$this->assertFalse( ( new Loader() )->isInstalled() );
+		$this->assertContains( Loader::ACTION, $contexts );
+
+		$_REQUEST['_wpnonce'] = wp_create_nonce( Loader::ACTION );
+		$_POST['operation']   = 'install';
+		Loader::process_request();
+
+		$html = $this->render_screen();
+
+		$this->assertFalse( ( new Loader() )->isInstalled() );
+		$this->assertStringContainsString( 'This site does not allow plugins to change files', $html );
+		$this->assertStringContainsString( 'Plugin Name: NoPanic early loader', $html );
+	}
+
+	/**
+	 * The screen explains that the early loader needs the folder nopanic when the plugin is in another folder.
+	 */
+	public function test_the_screen_warns_when_the_plugin_folder_is_not_nopanic(): void {
+		global $wp_plugin_paths;
+
+		wp_set_current_user( self::factory()->user->create( array( 'role' => 'administrator' ) ) );
+		Loader::register();
+		$saved_paths = $wp_plugin_paths;
+		$warning     = 'The early loader only works when the plugin folder is named nopanic';
+
+		try {
+			$wp_plugin_paths = array( wp_normalize_path( WP_PLUGIN_DIR . '/nopanic-main' ) => wp_normalize_path( dirname( NOPANIC_PLUGIN_FILE ) ) );
+			$this->assertStringContainsString( $warning, $this->render_screen() );
+
+			$wp_plugin_paths = array( wp_normalize_path( WP_PLUGIN_DIR . '/nopanic' ) => wp_normalize_path( dirname( NOPANIC_PLUGIN_FILE ) ) );
+			$this->assertStringNotContainsString( $warning, $this->render_screen() );
+		} finally {
+			$wp_plugin_paths = $saved_paths;
+		}
+	}
+
+	/**
 	 * Renders the settings screen.
 	 *
 	 * @return string

@@ -14,6 +14,8 @@ if ( 'cli' !== PHP_SAPI ) {
 	exit( 1 );
 }
 
+require __DIR__ . '/client-version.php';
+
 $root      = dirname( __DIR__ );
 $build_dir = $root . '/build';
 $target    = $build_dir . '/nopanic';
@@ -131,8 +133,13 @@ foreach ( $lock['packages'] ?? array() as $package ) {
 	}
 }
 
-$client_version_file = file_get_contents( $root . '/src/ClientVersion.php' );
-$client_version_file = str_replace( "define( 'NOPANIC_CLIENT_VERSION', 'dev' );", "define( 'NOPANIC_CLIENT_VERSION', " . var_export( $client_version, true ) . ' );', (string) $client_version_file );
+$client_version_file = nopanic_set_client_version( (string) file_get_contents( $root . '/src/ClientVersion.php' ), $client_version );
+
+if ( null === $client_version_file ) {
+	fwrite( STDERR, "Could not set the client version: src/ClientVersion.php does not define NOPANIC_CLIENT_VERSION as 'dev'.\n" );
+	exit( 1 );
+}
+
 file_put_contents( $target . '/src/ClientVersion.php', $client_version_file );
 
 foreach ( array( 'vendor', 'composer.json', 'composer.lock', 'vendor-prefixed/autoload.php', 'vendor-prefixed/composer' ) as $leftover ) {
