@@ -62,6 +62,11 @@ final class Plugin {
 			add_action( 'admin_init', array( self::class, 'register_settings' ) );
 			add_action( 'rest_api_init', array( self::class, 'register_settings' ) );
 
+			if ( is_admin() ) {
+				Admin\SettingsPage::register();
+				Admin\Notices::register();
+			}
+
 			$settings = Settings::current();
 
 			if ( $settings->isActive() ) {

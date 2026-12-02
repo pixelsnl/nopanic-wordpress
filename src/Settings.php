@@ -212,7 +212,7 @@ final class Settings {
 		$stored    = self::stored();
 		$clean     = array();
 		$booleans  = array( 'send_user_email', 'send_request_body', 'report_warnings' );
-		$text_keys = array( 'key', 'stage' );
+		$text_keys = array( 'stage' );
 
 		foreach ( self::CONSTANTS as $field => $name ) {
 			if ( null !== self::external( $field, $name ) ) {
@@ -222,7 +222,9 @@ final class Settings {
 				continue;
 			}
 
-			if ( in_array( $field, $text_keys, true ) ) {
+			if ( 'key' === $field ) {
+				$clean[ $field ] = self::submitted_key( $input, $stored );
+			} elseif ( in_array( $field, $text_keys, true ) ) {
 				$clean[ $field ] = self::text( $input[ $field ] ?? '' );
 			} elseif ( 'enabled_environments' === $field ) {
 				$clean[ $field ] = self::environments( $input[ $field ] ?? array() );
@@ -232,6 +234,16 @@ final class Settings {
 		}
 
 		return $clean;
+	}
+
+	/**
+	 * The name of the constant or environment variable that determines a field.
+	 *
+	 * @param string $field Field name, such as 'key'.
+	 * @return string|null Null for an unknown field.
+	 */
+	public static function constantName( string $field ): ?string { // phpcs:ignore WordPress.NamingConventions.ValidFunctionName.MethodNameInvalid
+		return self::CONSTANTS[ $field ] ?? null;
 	}
 
 	/**
@@ -249,6 +261,24 @@ final class Settings {
 				'default'           => array(),
 			)
 		);
+	}
+
+	/**
+	 * The key from a submitted form. The form never shows the saved key, so an empty field keeps it;
+	 * the field remove_key clears it.
+	 *
+	 * @param array<mixed>         $input  Submitted values.
+	 * @param array<string, mixed> $stored Saved values.
+	 * @return string
+	 */
+	private static function submitted_key( array $input, array $stored ): string {
+		$submitted = self::text( $input['key'] ?? '' );
+
+		if ( '' !== $submitted || true === self::to_bool( $input['remove_key'] ?? false ) ) {
+			return $submitted;
+		}
+
+		return isset( $stored['key'] ) && is_string( $stored['key'] ) ? $stored['key'] : '';
 	}
 
 	/**
