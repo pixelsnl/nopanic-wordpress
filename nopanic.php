@@ -19,6 +19,14 @@ if ( ! defined( 'ABSPATH' ) ) {
 	return;
 }
 
+if ( ! defined( 'NOPANIC_PLUGIN_VERSION' ) ) {
+	define( 'NOPANIC_PLUGIN_VERSION', '0.1.0' );
+}
+
+if ( ! defined( 'NOPANIC_PLUGIN_FILE' ) ) {
+	define( 'NOPANIC_PLUGIN_FILE', __FILE__ );
+}
+
 require_once __DIR__ . '/src/ClientVersion.php';
 require_once __DIR__ . '/src/Autoloader.php';
 
