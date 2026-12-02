@@ -32,19 +32,34 @@ final class WordPressContext implements ContextProvider {
 	 * @return array{attributes: array<string, array<string, mixed>>}
 	 */
 	public function provide(): array {
-		$theme  = wp_get_theme();
-		$groups = array(
-			'wordpress' => array(
-				'version'          => get_bloginfo( 'version' ),
-				'multisite'        => is_multisite(),
-				'locale'           => get_locale(),
-				'environment_type' => wp_get_environment_type(),
-				'wp_debug'         => defined( 'WP_DEBUG' ) && WP_DEBUG,
-				'theme'            => self::theme( $theme ),
-				'parent_theme'     => self::theme( $theme->parent() ),
-				'plugins'          => $this->plugins(),
-			),
+		$site    = self::attempt(
+			static function (): array {
+				return array(
+					'version'          => get_bloginfo( 'version' ),
+					'multisite'        => is_multisite(),
+					'locale'           => get_locale(),
+					'environment_type' => wp_get_environment_type(),
+					'wp_debug'         => defined( 'WP_DEBUG' ) && WP_DEBUG,
+				);
+			},
+			array()
 		);
+		$themes  = self::attempt(
+			static function (): array {
+				$theme = wp_get_theme();
+
+				return array(
+					'theme'        => self::theme( $theme ),
+					'parent_theme' => self::theme( $theme->parent() ),
+				);
+			},
+			array(
+				'theme'        => null,
+				'parent_theme' => null,
+			)
+		);
+		$plugins = self::attempt( array( $this, 'plugins' ), array() );
+		$groups  = array( 'wordpress' => array_merge( $site, $themes, array( 'plugins' => $plugins ) ) );
 
 		try {
 			/**
@@ -58,6 +73,23 @@ final class WordPressContext implements ContextProvider {
 		}
 
 		return array( 'attributes' => is_array( $filtered ) ? $filtered : $groups );
+	}
+
+	/**
+	 * Runs one section of the context, so that a failing section does not take the others along.
+	 *
+	 * @param callable $section  Builds the section.
+	 * @param array    $fallback Value when it fails.
+	 * @return array
+	 */
+	private static function attempt( callable $section, array $fallback ): array {
+		try {
+			$value = $section();
+
+			return is_array( $value ) ? $value : $fallback;
+		} catch ( Throwable $e ) {
+			return $fallback;
+		}
 	}
 
 	/**

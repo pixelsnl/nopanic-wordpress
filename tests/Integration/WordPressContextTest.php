@@ -107,6 +107,43 @@ final class WordPressContextTest extends WP_UnitTestCase {
 	}
 
 	/**
+	 * A context filter that throws keeps the unfiltered groups.
+	 */
+	public function test_a_context_filter_that_throws_is_ignored(): void {
+		add_filter(
+			'nopanic_context',
+			static function (): array {
+				throw new \RuntimeException( 'Broken filter' );
+			}
+		);
+
+		$group = ( new WordPressContext() )->provide()['attributes'][ strtolower( self::GROUP ) ];
+
+		$this->assertSame( get_bloginfo( 'version' ), $group['version'] );
+	}
+
+	/**
+	 * Broken theme data leaves the other fields in place.
+	 */
+	public function test_broken_theme_data_keeps_the_other_fields(): void {
+		update_option( 'active_plugins', array( 'hello.php' ) );
+		add_filter(
+			'stylesheet',
+			static function (): string {
+				throw new \RuntimeException( 'Broken theme' );
+			}
+		);
+
+		$group = ( new WordPressContext() )->provide()['attributes'][ strtolower( self::GROUP ) ];
+
+		$this->assertNull( $group['theme'] );
+		$this->assertNull( $group['parent_theme'] );
+		$this->assertSame( get_bloginfo( 'version' ), $group['version'] );
+		$this->assertSame( get_locale(), $group['locale'] );
+		$this->assertCount( 1, $group['plugins'] );
+	}
+
+	/**
 	 * At most 100 plugins are listed.
 	 */
 	public function test_at_most_100_plugins_are_listed(): void {
@@ -262,5 +299,16 @@ final class WordPressContextTest extends WP_UnitTestCase {
 		$this->assertFalse( Plugin::is_application_frame( dirname( NOPANIC_PLUGIN_FILE ) . '/src/Plugin.php' ) );
 		$this->assertFalse( Plugin::is_application_frame( WP_CONTENT_DIR . '/plugins/nopanic/src/Plugin.php' ) );
 		$this->assertTrue( Plugin::is_application_frame( WP_CONTENT_DIR . '/plugins/nopanic-extra/extra.php' ) );
+	}
+
+	/**
+	 * A site that lives in a folder named vendor still has application frames.
+	 */
+	public function test_a_site_inside_a_vendor_folder_has_application_frames(): void {
+		$content_dir = '/srv/vendor/site/wp-content';
+
+		$this->assertTrue( Plugin::is_application_frame( $content_dir . '/plugins/foo/foo.php', $content_dir ) );
+		$this->assertFalse( Plugin::is_application_frame( $content_dir . '/plugins/foo/vendor/acme/lib.php', $content_dir ) );
+		$this->assertFalse( Plugin::is_application_frame( '/srv/vendor/site/wp-includes/plugin.php', $content_dir ) );
 	}
 }

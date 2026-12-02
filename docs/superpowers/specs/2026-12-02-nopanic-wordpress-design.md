@@ -91,10 +91,15 @@ Deployen naar de SVN van wordpress.org (bijvoorbeeld met `10up/action-wordpress-
   5. Registreert de PHP handlers met `ErrorHandlers::register($client)`.
 * **Fatale fouten en recovery mode:**
   * WordPress registreert zijn eigen fatal error handler eerder, in `wp-settings.php`, dus die draait eerst.
-  * Bij een fatal eindigt die meestal in `die()`, via het foutscherm, `wp_die()`, een `php-error.php` drop-in of de redirect van recovery mode. PHP draait daarna geen shutdown functies meer. Zonder extra werk missen we dus fatals, en ook meldingen die eerder in die request zijn uitgesteld.
-  * Daarom haakt de plugin in op het filter `wp_should_handle_php_error`. Dat filter roept WordPress aan voordat het iets toont.
-  * Daar roept de plugin een nieuw publiek punt van de client aan, `ErrorHandlers::handleFatal(array $error)`. Dat meldt de fatal direct, verstuurt de uitgestelde meldingen en onthoudt dat deze fatal gemeld is. De gewone shutdown functie meldt hem daardoor niet nog eens, als WordPress niet stopt.
-  * Het filter geeft zijn invoer ongewijzigd terug. Recovery mode en het "kritieke fout" scherm werken dus zoals altijd.
+  * Het standaard foutscherm roept `wp_die()` aan met `'exit' => false`. Dan draait de shutdown functie van de client daarna gewoon.
+  * Maar het proces kan ook eindigen, en dan draait PHP daarna geen shutdown functies meer. Dat gebeurt bij een eigen `wp_die` handler die `exit` negeert, een `php-error.php` drop-in of de redirect van recovery mode. Zonder extra werk missen we dan de fatal, en ook meldingen die eerder in die request zijn uitgesteld.
+  * Echte fatals bereiken het filter `wp_should_handle_php_error` niet. Voor `E_ERROR`, `E_PARSE`, `E_USER_ERROR`, `E_COMPILE_ERROR` en `E_RECOVERABLE_ERROR` beslist WordPress zelf. Het filter draait alleen voor de andere types.
+  * Daarom haakt de plugin in op het filter `wp_php_error_message`. Dat roept WordPress aan voor elke fout die het afhandelt, vlak voor `wp_die()`. Het filter `wp_should_handle_php_error` blijft ook ingehaakt, voor de andere types.
+  * In beide filters roept de plugin een nieuw publiek punt van de client aan, `ErrorHandlers::handleFatal(array $error)`. Dat meldt de fatal direct, verstuurt de uitgestelde meldingen en onthoudt dat deze fatal gemeld is. De gewone shutdown functie meldt hem daardoor niet nog eens, als WordPress niet stopt.
+  * Beide filters geven hun invoer ongewijzigd terug. Recovery mode en het "kritieke fout" scherm werken dus zoals altijd.
+  * Niet gedekt, omdat WordPress daar geen filter aanroept voordat het proces eindigt:
+    * een `php-error.php` drop-in die het proces beëindigt;
+    * de redirect van recovery mode, die alleen gebeurt als een beheerder al in een recovery sessie zit.
   * `handleFatal` komt in `nopanic/php` zelf, omdat ook andere platform pakketten zo'n eigen fatal handler hebben, zoals Magento. Zie "Wijzigingen in nopanic/php". *(Eigen keuze.)*
 * **De must-use loader:**
   * Het bestand heet `wp-content/mu-plugins/nopanic-loader.php`.

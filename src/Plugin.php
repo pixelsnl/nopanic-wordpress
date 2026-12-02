@@ -175,35 +175,26 @@ final class Plugin {
 
 	/**
 	 * Whether a stack frame belongs to the site: plugins, themes and must-use plugins under
-	 * WP_CONTENT_DIR, except NoPanic itself and vendor folders.
+	 * WP_CONTENT_DIR, except NoPanic itself and vendor folders inside the content directory.
 	 *
-	 * @param string $path Absolute path of the file of the frame.
+	 * @param string      $path        Absolute path of the file of the frame.
+	 * @param string|null $content_dir The content directory; WP_CONTENT_DIR when null.
 	 * @return bool
 	 */
-	public static function is_application_frame( string $path ): bool {
-		$path = wp_normalize_path( $path );
-
-		if ( false !== strpos( $path, '/vendor/' ) ) {
-			return false;
-		}
-
+	public static function is_application_frame( string $path, ?string $content_dir = null ): bool {
+		$path          = wp_normalize_path( $path );
 		$own_directory = defined( 'NOPANIC_PLUGIN_FILE' ) ? dirname( NOPANIC_PLUGIN_FILE ) : null;
 
-		foreach ( self::directory_variants( $own_directory ) as $directory ) {
+		foreach ( array_merge( self::directory_variants( $own_directory ), self::directory_variants( WP_PLUGIN_DIR . '/nopanic' ) ) as $directory ) {
 			if ( 0 === strpos( $path, $directory ) ) {
 				return false;
 			}
 		}
 
-		foreach ( self::directory_variants( WP_PLUGIN_DIR . '/nopanic' ) as $directory ) {
+		foreach ( self::directory_variants( null === $content_dir ? WP_CONTENT_DIR : $content_dir ) as $directory ) {
 			if ( 0 === strpos( $path, $directory ) ) {
-				return false;
-			}
-		}
-
-		foreach ( self::directory_variants( WP_CONTENT_DIR ) as $directory ) {
-			if ( 0 === strpos( $path, $directory ) ) {
-				return true;
+				// A site can itself live in a folder named vendor; only vendor folders inside the content directory count.
+				return false === strpos( '/' . substr( $path, strlen( $directory ) ), '/vendor/' );
 			}
 		}
 

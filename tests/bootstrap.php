@@ -38,3 +38,6 @@ tests_add_filter(
 );
 
 require $nopanic_tests_dir . '/includes/bootstrap.php';
+
+// Implements an interface of the bundled client, so it loads after the plugin.
+require_once __DIR__ . '/Support/FakeSender.php';
