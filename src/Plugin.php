@@ -68,6 +68,10 @@ final class Plugin {
 				Admin\Loader::register();
 			}
 
+			if ( defined( 'WP_CLI' ) && WP_CLI ) {
+				\WP_CLI::add_command( 'nopanic', Cli\Command::class );
+			}
+
 			$settings = Settings::current();
 
 			if ( $settings->isActive() ) {

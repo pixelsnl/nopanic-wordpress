@@ -5,7 +5,7 @@
  * @package NoPanic
  */
 
-// phpcs:disable WordPress.NamingConventions.PrefixAllGlobals, Generic.Files.OneObjectStructurePerFile
+// phpcs:disable WordPress.NamingConventions.PrefixAllGlobals, Generic.Files.OneObjectStructurePerFile, Generic.Classes.DuplicateClassName
 
 define( 'WP_CLI', true );
 
