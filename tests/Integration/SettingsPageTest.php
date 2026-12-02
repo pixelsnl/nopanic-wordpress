@@ -149,6 +149,18 @@ final class SettingsPageTest extends WP_UnitTestCase {
 	}
 
 	/**
+	 * A saved environment in another case checks the matching checkbox instead of adding one.
+	 */
+	public function test_the_environments_are_checked_whatever_their_case(): void {
+		update_option( Settings::OPTION, array( 'enabled_environments' => array( 'Production' ) ) );
+
+		$html = $this->render_as( 'administrator' );
+
+		$this->assertMatchesRegularExpression( '/value="production"\s+checked=\'checked\'/', $html );
+		$this->assertStringNotContainsString( 'value="Production"', $html );
+	}
+
+	/**
 	 * Constants cannot be undefined, so this test runs in its own process.
 	 *
 	 * @runInSeparateProcess

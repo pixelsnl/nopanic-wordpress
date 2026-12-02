@@ -325,16 +325,22 @@ final class SettingsPage {
 	 * @return void
 	 */
 	private static function render_environments( Settings $settings, bool $locked ): void {
-		$enabled = $settings->enabledEnvironments();
+		$environments = self::ENVIRONMENTS;
+
+		foreach ( $settings->enabledEnvironments() as $enabled ) {
+			if ( ! in_array( strtolower( $enabled ), array_map( 'strtolower', $environments ), true ) ) {
+				$environments[] = $enabled;
+			}
+		}
 
 		echo '<fieldset id="nopanic_enabled_environments">';
 
-		foreach ( array_values( array_unique( array_merge( self::ENVIRONMENTS, $enabled ) ) ) as $environment ) {
+		foreach ( $environments as $environment ) {
 			printf(
 				'<label><input type="checkbox" name="%1$s[enabled_environments][]" value="%2$s"%3$s%4$s /> %2$s</label><br />',
 				esc_attr( Settings::OPTION ),
 				esc_attr( $environment ),
-				checked( in_array( $environment, $enabled, true ), true, false ),
+				checked( $settings->isEnabledEnvironment( $environment ), true, false ),
 				$locked ? ' disabled="disabled"' : ''
 			);
 		}

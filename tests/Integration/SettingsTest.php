@@ -9,6 +9,8 @@ namespace NoPanic\WordPress\Tests\Integration;
 
 use NoPanic\WordPress\Settings;
 use Pixels\NoPanic\Client\Config;
+use Pixels\NoPanic\Client\Context\Censor;
+use Pixels\NoPanic\Client\Context\RequestContext;
 use WP_UnitTestCase;
 
 /**
@@ -211,15 +213,93 @@ final class SettingsTest extends WP_UnitTestCase {
 	}
 
 	/**
-	 * Client options with warnings off report no levels.
+	 * With warnings off the error handler still reports the errors that end the request.
 	 */
-	public function test_client_options_with_warnings_off_report_no_levels(): void {
+	public function test_client_options_with_warnings_off_report_only_fatal_levels(): void {
 		update_option( Settings::OPTION, array( 'report_warnings' => false ) );
 
 		$options = Settings::current()->clientOptions();
 
-		$this->assertSame( 0, $options['errorLevels'] );
-		$this->assertSame( 0, Config::fromArray( $options )->errorLevels );
+		$this->assertSame( E_USER_ERROR | E_RECOVERABLE_ERROR, $options['errorLevels'] );
+		$this->assertSame( E_USER_ERROR | E_RECOVERABLE_ERROR, Config::fromArray( $options )->errorLevels );
+	}
+
+	/**
+	 * The password, nonce and reset key fields of WordPress are censored on top of the defaults of the client.
+	 */
+	public function test_client_options_censor_the_fields_of_wordpress(): void {
+		$defaults = Config::fromArray( array() );
+		$options  = Settings::current()->clientOptions();
+
+		foreach ( array_merge( $defaults->censor, array( 'pass1', 'pass2', 'pass1-text', 'user_pass', 'pwd', '_wpnonce', 'key', 'rp_key' ) ) as $field ) {
+			$this->assertContains( $field, $options['censor'] );
+		}
+
+		foreach ( array_merge( $defaults->censorHeaders, array( 'x-wp-nonce' ) ) as $header ) { // phpcs:ignore WordPress.NamingConventions.ValidVariableName.UsedPropertyNotSnakeCase -- A property of the client.
+			$this->assertContains( $header, $options['censorHeaders'] );
+		}
+
+		$this->assertSame( array_values( array_unique( $options['censor'] ) ), $options['censor'] );
+	}
+
+	/**
+	 * With the request body on, the passwords of a login or profile form and the REST nonce are censored.
+	 */
+	public function test_a_posted_password_is_censored_when_the_request_body_is_sent(): void {
+		update_option( Settings::OPTION, array( 'send_request_body' => true ) );
+		$config  = Config::fromArray( Settings::current()->clientOptions() );
+		$context = new RequestContext(
+			new Censor( $config ),
+			$config,
+			array(
+				'REQUEST_METHOD'  => 'POST',
+				'REQUEST_URI'     => '/wp-admin/profile.php',
+				'HTTP_HOST'       => 'example.org',
+				'HTTP_X_WP_NONCE' => 'abc123',
+			),
+			array(),
+			array(
+				'pass1'      => 'hunter2',
+				'pass2'      => 'hunter2',
+				'pass1-text' => 'hunter2',
+				'user_pass'  => 'hunter2',
+				'pwd'        => 'hunter2',
+				'_wpnonce'   => 'abc123',
+				'key'        => 'reset-key',
+				'rp_key'     => 'reset-key',
+				'nickname'   => 'Danny',
+			),
+			null,
+			false
+		);
+
+		$request = $context->provide()['attributes']['request'];
+
+		$this->assertSame( 'Danny', $request['body']['nickname'] );
+		unset( $request['body']['nickname'] );
+		$this->assertSame( array( '[censored]' ), array_values( array_unique( $request['body'] ) ) );
+		$this->assertCount( 8, $request['body'] );
+		$this->assertSame( array( '[censored]' ), (array) array_change_key_case( $request['headers'] )['x-wp-nonce'] );
+	}
+
+	/**
+	 * The stage matches an enabled environment whatever its case, for the plugin and for the client.
+	 */
+	public function test_the_stage_matches_an_environment_case_insensitively(): void {
+		update_option(
+			Settings::OPTION,
+			array(
+				'key'                  => 'np_option',
+				'stage'                => 'Production',
+				'enabled_environments' => array( 'production', 'STAGING' ),
+			)
+		);
+
+		$settings = Settings::current();
+
+		$this->assertTrue( $settings->isActive() );
+		$this->assertSame( 'Production', $settings->stage() );
+		$this->assertTrue( Config::fromArray( $settings->clientOptions() )->isActive() );
 	}
 
 	/**

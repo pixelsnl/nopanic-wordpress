@@ -3,9 +3,10 @@
  * Router for the built-in PHP server in FatalTest: serves a WordPress request with the plugin
  * active and causes a fatal error on init.
  *
- * NOPANIC_TEST_FATAL picks the error: 'compile-error' (a fatal error that is no exception) or
- * 'uncaught' (an uncaught exception). With NOPANIC_TEST_EXIT set, wp_die() ends the process,
- * as a custom wp_die handler can, so no shutdown function after WordPress' own runs.
+ * NOPANIC_TEST_FATAL picks the error: 'compile-error' (a fatal error that is no exception),
+ * 'uncaught' (an uncaught exception) or 'user-error' (trigger_error() with E_USER_ERROR). With
+ * NOPANIC_TEST_EXIT set, wp_die() ends the process, as a custom wp_die handler can, so no
+ * shutdown function after WordPress' own runs.
  *
  * @package NoPanic
  */
@@ -19,6 +20,11 @@ nopanic_fixture_add_filter(
 	static function () use ( $nopanic_fatal ): void {
 		if ( 'uncaught' === $nopanic_fatal ) {
 			throw new RuntimeException( 'Uncaught in a WordPress hook' );
+		}
+
+		if ( 'user-error' === $nopanic_fatal ) {
+			// Deprecated since PHP 8.4, but plugins still raise it and it still ends the request.
+			trigger_error( 'User error in a WordPress hook', E_USER_ERROR ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
 		}
 
 		// Declaring the same function twice is a fatal error that no handler can catch.

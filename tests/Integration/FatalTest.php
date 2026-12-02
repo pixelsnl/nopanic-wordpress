@@ -56,6 +56,17 @@ final class FatalTest extends WP_UnitTestCase {
 				),
 				'Uncaught in a WordPress hook',
 			),
+			'user error'                           => array(
+				array( 'NOPANIC_TEST_FATAL' => 'user-error' ),
+				'User error in a WordPress hook',
+			),
+			'user error with warnings off'         => array(
+				array(
+					'NOPANIC_TEST_FATAL'      => 'user-error',
+					'NOPANIC_REPORT_WARNINGS' => 'off',
+				),
+				'User error in a WordPress hook',
+			),
 		);
 	}
 

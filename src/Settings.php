@@ -28,6 +28,22 @@ final class Settings {
 	private const DEFAULT_ENVIRONMENTS = array( 'production', 'staging' );
 
 	/**
+	 * Fields of WordPress forms that are censored on top of the defaults of the client: the
+	 * passwords of the profile, login and reset forms, nonces and the password reset key.
+	 */
+	private const CENSOR = array( 'pass1', 'pass2', 'pass1-text', 'user_pass', 'pwd', '_wpnonce', 'key', 'rp_key' );
+
+	/**
+	 * Request headers that are censored on top of the defaults of the client.
+	 */
+	private const CENSOR_HEADERS = array( 'x-wp-nonce' );
+
+	/**
+	 * Error levels that are reported when PHP warnings are off: the ones that end the request.
+	 */
+	private const FATAL_ERROR_LEVELS = E_USER_ERROR | E_RECOVERABLE_ERROR;
+
+	/**
 	 * Resolved values, keyed by field name.
 	 *
 	 * @var array<string, mixed>
@@ -169,7 +185,23 @@ final class Settings {
 	 * @return bool
 	 */
 	public function isActive(): bool { // phpcs:ignore WordPress.NamingConventions.ValidFunctionName.MethodNameInvalid
-		return null !== $this->key() && in_array( $this->stage(), $this->enabledEnvironments(), true );
+		return null !== $this->key() && $this->isEnabledEnvironment( $this->stage() );
+	}
+
+	/**
+	 * Whether errors are reported in this environment. The case does not matter.
+	 *
+	 * @param string $environment Environment, such as production.
+	 * @return bool
+	 */
+	public function isEnabledEnvironment( string $environment ): bool { // phpcs:ignore WordPress.NamingConventions.ValidFunctionName.MethodNameInvalid
+		foreach ( $this->enabledEnvironments() as $enabled ) {
+			if ( 0 === strcasecmp( $enabled, $environment ) ) {
+				return true;
+			}
+		}
+
+		return false;
 	}
 
 	/**
@@ -178,10 +210,20 @@ final class Settings {
 	 * @return array<string, mixed>
 	 */
 	public function clientOptions(): array { // phpcs:ignore WordPress.NamingConventions.ValidFunctionName.MethodNameInvalid
-		$options = array(
+		$stage    = $this->stage();
+		$defaults = Config::fromArray( array( 'applicationPath' => ABSPATH ) );
+		$options  = array(
 			'key'                 => $this->key(),
-			'stage'               => $this->stage(),
-			'enabledEnvironments' => $this->enabledEnvironments(),
+			'stage'               => $stage,
+			// The client compares the stage case-sensitively, so an environment that matches is passed in the case of the stage.
+			'enabledEnvironments' => array_map(
+				static function ( string $environment ) use ( $stage ): string {
+					return 0 === strcasecmp( $environment, $stage ) ? $stage : $environment;
+				},
+				$this->enabledEnvironments()
+			),
+			'censor'              => array_values( array_unique( array_merge( $defaults->censor, self::CENSOR ) ) ),
+			'censorHeaders'       => array_values( array_unique( array_merge( $defaults->censorHeaders, self::CENSOR_HEADERS ) ) ), // phpcs:ignore WordPress.NamingConventions.ValidVariableName.UsedPropertyNotSnakeCase -- A property of the client.
 			'sendRequestBody'     => $this->sendRequestBody(),
 			'applicationVersion'  => $this->application_version,
 			'framework'           => 'wordpress',
@@ -192,7 +234,8 @@ final class Settings {
 		);
 
 		if ( ! $this->reportWarnings() ) {
-			$options['errorLevels'] = 0;
+			// Uncaught exceptions and fatal errors are reported without the error handler.
+			$options['errorLevels'] = self::FATAL_ERROR_LEVELS;
 		}
 
 		return $options;
