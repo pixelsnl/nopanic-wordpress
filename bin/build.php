@@ -109,7 +109,6 @@ foreach ( $allowlist as $entry ) {
 	}
 }
 
-
 copy( $root . '/composer.json', $target . '/composer.json' );
 copy( $root . '/composer.lock', $target . '/composer.lock' );
 

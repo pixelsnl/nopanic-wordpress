@@ -29,7 +29,7 @@ jobs:
       - uses: actions/upload-artifact@v4
         with:
           name: plugin-build
-          path: build/nopanic
+          path: build
           include-hidden-files: true
 
   test:
@@ -71,7 +71,7 @@ jobs:
       - uses: actions/download-artifact@v4
         with:
           name: plugin-build
-          path: build/nopanic
+          path: build
 
       - name: Lint the built plugin on PHP ${{ matrix.php }}
         run: find build/nopanic -name '*.php' -print0 | xargs -0 -n1 php -l > /dev/null
