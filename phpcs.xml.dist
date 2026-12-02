@@ -18,6 +18,8 @@
 	<rule ref="WordPress">
 		<exclude name="WordPress.Files.FileName.InvalidClassFileName"/>
 		<exclude name="WordPress.Files.FileName.NotHyphenatedLowercase"/>
+		<!-- The plugin never throws into the site, so it catches Throwable and carries on on purpose. -->
+		<exclude name="Generic.CodeAnalysis.EmptyStatement.DetectedCatch"/>
 	</rule>
 
 	<rule ref="WordPress.WP.I18n">
@@ -44,6 +46,9 @@
 		<exclude-pattern>tests/*</exclude-pattern>
 	</rule>
 	<rule ref="WordPress.PHP.DiscouragedPHPFunctions">
+		<exclude-pattern>tests/*</exclude-pattern>
+	</rule>
+	<rule ref="WordPress.PHP.DevelopmentFunctions">
 		<exclude-pattern>tests/*</exclude-pattern>
 	</rule>
 </ruleset>

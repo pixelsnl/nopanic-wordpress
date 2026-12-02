@@ -25,6 +25,9 @@ if ( ! file_exists( $nopanic_tests_dir . '/includes/functions.php' ) ) {
 
 define( 'WP_TESTS_PHPUNIT_POLYFILLS_PATH', __DIR__ . '/vendor/yoast/phpunit-polyfills' );
 
+require_once __DIR__ . '/Support/IngestServer.php';
+require_once __DIR__ . '/Support/Fixtures.php';
+
 require_once $nopanic_tests_dir . '/includes/functions.php';
 
 tests_add_filter(

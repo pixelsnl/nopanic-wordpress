@@ -29,6 +29,7 @@ if ( ! defined( 'NOPANIC_PLUGIN_FILE' ) ) {
 
 require_once __DIR__ . '/src/ClientVersion.php';
 require_once __DIR__ . '/src/Autoloader.php';
+require_once __DIR__ . '/src/functions.php';
 
 \NoPanic\WordPress\Autoloader::register( __DIR__ );
 \NoPanic\WordPress\Plugin::boot();
