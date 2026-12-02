@@ -2,7 +2,7 @@
 
 ## Waarom
 
-NoPanic ontvangt fouten van Laravel apps (`nopanic/laravel`) en straks van elke PHP app (`nopanic/php`). WordPress is het grootste PHP platform, en Pixels beheert er zelf ook sites mee. Een plugin die op wordpress.org staat, maakt NoPanic bereikbaar voor elke WordPress site: zonder Composer, met een instellingenscherm. Sites die met Composer werken (Bedrock) moeten dezelfde plugin net zo makkelijk kunnen gebruiken.
+NoPanic ontvangt fouten van Laravel apps (`nopanic/laravel`) en straks van elke PHP app (`nopanic/php`). Pixels werkt zelf alleen met Laravel. WordPress is er voor het grote publiek: het is het grootste PHP platform, en daarmee de grootste markt voor NoPanic buiten Laravel. Een plugin die op wordpress.org staat, maakt NoPanic bereikbaar voor elke WordPress site: zonder Composer, met een instellingenscherm. Sites die met Composer werken (Bedrock) moeten dezelfde plugin net zo makkelijk kunnen gebruiken.
 
 De plugin bouwt op `nopanic/php` en voegt alleen WordPress kennis toe.
 
