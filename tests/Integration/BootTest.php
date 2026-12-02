@@ -75,16 +75,27 @@ final class BootTest extends WP_UnitTestCase {
 	 * nopanic.php again and booting again keeps one client and one set of handlers.
 	 */
 	public function test_with_a_key_it_registers_once_even_when_loaded_twice(): void {
-		$ingest = new IngestServer();
+		$ingest   = new IngestServer();
+		$key      = 'np_boot_' . uniqid();
+		$temp_dir = rtrim( sys_get_temp_dir(), '/\\' ) . '/nopanic-wp-temp-' . uniqid();
+		mkdir( $temp_dir );
 
 		$output = Fixtures::run(
 			'boot.php',
 			array(
-				'NOPANIC_KEY'      => 'np_boot_' . uniqid(),
-				'NOPANIC_STAGE'    => 'production',
-				'NOPANIC_ENDPOINT' => $ingest->url(),
+				'NOPANIC_KEY'              => $key,
+				'NOPANIC_STAGE'            => 'production',
+				'NOPANIC_ENDPOINT'         => $ingest->url(),
+				'NOPANIC_TEST_WP_TEMP_DIR' => $temp_dir,
 			)
 		);
+
+		// Without APCu the throttle keeps its counters in WP_TEMP_DIR.
+		$store = $temp_dir . '/nopanic-' . substr( sha1( $key ), 0, 12 );
+		$found = is_dir( $store ) && array() !== array_diff( (array) scandir( $store ), array( '.', '..' ) );
+		exec( 'rm -rf ' . escapeshellarg( $temp_dir ) ); // phpcs:ignore WordPress.PHP.DiscouragedPHPFunctions.system_calls_exec
+
+		$this->assertTrue( $found, 'No throttle files in WP_TEMP_DIR' );
 
 		$this->assertSame(
 			array(
@@ -94,6 +105,7 @@ final class BootTest extends WP_UnitTestCase {
 				'error_handler_chained'  => false,
 				'fatal_filter_callbacks' => 1,
 				'settings_on_admin_init' => true,
+				'http_requests'          => 2,
 			),
 			json_decode( $output, true ),
 			$output

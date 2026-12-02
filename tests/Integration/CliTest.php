@@ -161,7 +161,7 @@ final class CliTest extends WP_UnitTestCase {
 
 		$error = $this->run_command( new Command(), 'test' );
 
-		$this->assertSame( 'No NoPanic key. Add it below or define NOPANIC_KEY.', $error );
+		$this->assertSame( 'No NoPanic key. Define NOPANIC_KEY or set it under Settings → NoPanic.', $error );
 		$this->assertSame( array(), $this->ingest->requests() );
 	}
 
@@ -336,7 +336,7 @@ final class CliTest extends WP_UnitTestCase {
 
 		$error = $this->run_command( new Command(), 'deploy', array( 'version' => '1.0.0' ) );
 
-		$this->assertSame( 'No NoPanic key. Add it below or define NOPANIC_KEY.', $error );
+		$this->assertSame( 'No NoPanic key. Define NOPANIC_KEY or set it under Settings → NoPanic.', $error );
 		$this->assertSame( array(), $this->ingest->requests() );
 	}
 

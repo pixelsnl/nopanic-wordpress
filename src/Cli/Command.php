@@ -44,7 +44,7 @@ final class Command {
 	 */
 	public function test(): void {
 		try {
-			$result = Diagnostics::sendTestReport( Settings::current() );
+			$result = Diagnostics::sendTestReport( Settings::current(), Diagnostics::CONTEXT_CLI );
 		} catch ( Throwable $e ) {
 			$result = array(
 				'ok'      => false,
@@ -81,7 +81,7 @@ final class Command {
 			$settings = Settings::current();
 
 			if ( null === $settings->key() ) {
-				$result = Diagnostics::sendDeploy( $settings, '', null );
+				$result = Diagnostics::sendDeploy( $settings, '', null, Diagnostics::CONTEXT_CLI );
 			} elseif ( ! $settings->isActive() ) {
 				WP_CLI::warning(
 					sprintf(
@@ -107,7 +107,7 @@ final class Command {
 					);
 				} else {
 					$commit = $this->option( $assoc_args, 'commit' );
-					$result = Diagnostics::sendDeploy( $settings, $version, null === $commit ? $this->git_head() : $commit );
+					$result = Diagnostics::sendDeploy( $settings, $version, null === $commit ? $this->git_head() : $commit, Diagnostics::CONTEXT_CLI );
 				}
 			}
 		} catch ( Throwable $e ) {

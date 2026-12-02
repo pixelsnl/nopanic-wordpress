@@ -21,15 +21,20 @@ use Throwable;
  */
 final class Diagnostics {
 
+	public const CONTEXT_ADMIN = 'admin';
+
+	public const CONTEXT_CLI = 'cli';
+
 	/**
 	 * Sends a test exception, also when the stage is not enabled, like `vendor/bin/nopanic test`.
 	 *
 	 * @param Settings $settings The settings.
+	 * @param string   $context  Where the result is shown: 'admin' (the settings screen) or 'cli'.
 	 * @return array{ok: bool, status: int|null, message: string}
 	 */
-	public static function sendTestReport( Settings $settings ): array { // phpcs:ignore WordPress.NamingConventions.ValidFunctionName.MethodNameInvalid
+	public static function sendTestReport( Settings $settings, string $context = self::CONTEXT_ADMIN ): array { // phpcs:ignore WordPress.NamingConventions.ValidFunctionName.MethodNameInvalid
 		if ( null === $settings->key() ) {
-			return self::no_key();
+			return self::no_key( $context );
 		}
 
 		try {
@@ -37,7 +42,7 @@ final class Diagnostics {
 			$factory = new ReportFactory( $config, new ExceptionSerializer( new FrameCollector( $config ) ) );
 			$payload = $factory->make( new TestException( 'This is a test exception from the NoPanic WordPress plugin.' ) );
 			// A fresh store, so a pause after a 429 in the store of the site cannot swallow the diagnostic.
-			$transport = new Transport( $config, Transport::defaultSender(), new MemoryStore() );
+			$transport = new Transport( $config, new WordPressSender(), new MemoryStore() );
 			$status    = $transport->sendReport( $payload );
 		} catch ( Throwable $e ) {
 			$status = null;
@@ -56,11 +61,12 @@ final class Diagnostics {
 	 * @param Settings    $settings The settings.
 	 * @param string      $version  The version that was deployed.
 	 * @param string|null $commit   The commit hash, if known.
+	 * @param string      $context  Where the result is shown: 'admin' (the settings screen) or 'cli'.
 	 * @return array{ok: bool, status: int|null, message: string}
 	 */
-	public static function sendDeploy( Settings $settings, string $version, ?string $commit ): array { // phpcs:ignore WordPress.NamingConventions.ValidFunctionName.MethodNameInvalid
+	public static function sendDeploy( Settings $settings, string $version, ?string $commit, string $context = self::CONTEXT_ADMIN ): array { // phpcs:ignore WordPress.NamingConventions.ValidFunctionName.MethodNameInvalid
 		if ( null === $settings->key() ) {
-			return self::no_key();
+			return self::no_key( $context );
 		}
 
 		try {
@@ -78,7 +84,7 @@ final class Diagnostics {
 				);
 			}
 
-			$transport = new Transport( $config, Transport::defaultSender(), new MemoryStore() );
+			$transport = new Transport( $config, new WordPressSender(), new MemoryStore() );
 			$response  = $transport->post(
 				'deploys',
 				array(
@@ -109,11 +115,16 @@ final class Diagnostics {
 	}
 
 	/**
-	 * The result when there is no key.
+	 * The result when there is no key, in the words of the screen or of WP-CLI.
 	 *
+	 * @param string $context 'admin' or 'cli'.
 	 * @return array{ok: bool, status: int|null, message: string}
 	 */
-	private static function no_key(): array {
+	private static function no_key( string $context ): array {
+		if ( self::CONTEXT_CLI === $context ) {
+			return self::result( false, null, __( 'No NoPanic key. Define NOPANIC_KEY or set it under Settings → NoPanic.', 'nopanic' ) );
+		}
+
 		return self::result( false, null, __( 'No NoPanic key. Add it below or define NOPANIC_KEY.', 'nopanic' ) );
 	}
 

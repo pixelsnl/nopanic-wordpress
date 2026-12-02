@@ -39,5 +39,17 @@ tests_add_filter(
 
 require $nopanic_tests_dir . '/includes/bootstrap.php';
 
+// The Requests library of WordPress 6.4 declares an implicitly nullable parameter in its Cookie
+// class, which PHP 8.4 reports as deprecated when the class loads. Load it here, before PHPUnit
+// turns that deprecation into an exception inside the first test that sends a request.
+set_error_handler( // phpcs:ignore WordPress.PHP.DevelopmentFunctions.error_log_set_error_handler
+	static function (): bool {
+		return true;
+	},
+	E_DEPRECATED
+);
+class_exists( 'WpOrg\Requests\Cookie' );
+restore_error_handler();
+
 // Implements an interface of the bundled client, so it loads after the plugin.
 require_once __DIR__ . '/Support/FakeSender.php';

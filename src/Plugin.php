@@ -10,6 +10,7 @@ namespace NoPanic\WordPress;
 use Pixels\NoPanic\Client\Client;
 use Pixels\NoPanic\Client\Config;
 use Pixels\NoPanic\Client\Handlers\ErrorHandlers;
+use Pixels\NoPanic\Client\Store\StoreFactory;
 use Throwable;
 use WP_User;
 
@@ -218,7 +219,8 @@ final class Plugin {
 	 * @return void
 	 */
 	private static function start( Settings $settings ): void {
-		$client      = new Client( Config::fromArray( $settings->clientOptions() ) );
+		$config      = Config::fromArray( $settings->clientOptions() );
+		$client      = new Client( $config, new WordPressSender(), StoreFactory::make( $config, self::store_directory( $config ) ) );
 		$entry_point = new EntryPoint();
 
 		self::$client   = $client;
@@ -235,6 +237,21 @@ final class Plugin {
 		add_action( 'init', array( self::class, 'identify_user' ) );
 		add_filter( 'wp_should_handle_php_error', array( self::class, 'handle_fatal' ), 10, 2 );
 		add_filter( 'wp_php_error_message', array( self::class, 'report_fatal_before_error_page' ), 10, 2 );
+	}
+
+	/**
+	 * Where the throttle keeps its counters when APCu is not available: a folder per project in
+	 * the temp folder of WordPress, which follows WP_TEMP_DIR.
+	 *
+	 * @param Config $config The configuration of the client.
+	 * @return string|null Null leaves the choice to the client.
+	 */
+	private static function store_directory( Config $config ): ?string {
+		if ( ! function_exists( 'get_temp_dir' ) ) {
+			return null;
+		}
+
+		return trailingslashit( get_temp_dir() ) . 'nopanic-' . substr( sha1( (string) $config->key ), 0, 12 );
 	}
 
 	/**
