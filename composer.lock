@@ -12,7 +12,7 @@
             "dist": {
                 "type": "path",
                 "url": "/Users/dannydehaan/www/nopanic-php-client",
-                "reference": "f84c07815aecdb7370cf7f6102d939a1fa9204ce"
+                "reference": "65e395b1a58c1dd5f8ef2a52c2259a24bbd78c5c"
             },
             "require": {
                 "ext-json": "*",
