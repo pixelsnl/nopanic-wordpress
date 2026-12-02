@@ -286,4 +286,48 @@ final class SettingsTest extends WP_UnitTestCase {
 
 		$this->assertSame( 'np_option', get_option( Settings::OPTION )['key'] );
 	}
+
+	/**
+	 * Sanitize survives input that is not an array and keeps locked values.
+	 */
+	public function test_sanitize_accepts_input_that_is_not_an_array(): void {
+		update_option( Settings::OPTION, array( 'key' => 'np_saved' ) );
+		putenv( 'NOPANIC_KEY=np_env' );
+
+		foreach ( array( null, 'x' ) as $input ) {
+			$clean = Settings::sanitize( $input );
+
+			$this->assertSame( 'np_saved', $clean['key'] );
+			$this->assertFalse( $clean['report_warnings'] );
+		}
+	}
+
+	/**
+	 * A whitespace-only variable counts as not set.
+	 */
+	public function test_a_whitespace_only_variable_does_not_lock_the_field(): void {
+		update_option( Settings::OPTION, array( 'key' => 'np_option' ) );
+		putenv( 'NOPANIC_KEY=   ' );
+
+		$settings = Settings::current();
+
+		$this->assertFalse( $settings->isLocked( 'key' ) );
+		$this->assertSame( 'np_option', $settings->key() );
+	}
+
+	/**
+	 * A whitespace-only constant counts as not set.
+	 *
+	 * @runInSeparateProcess
+	 * @preserveGlobalState disabled
+	 */
+	public function test_a_whitespace_only_constant_does_not_lock_the_field(): void {
+		define( 'NOPANIC_KEY', " \t" );
+		update_option( Settings::OPTION, array( 'key' => 'np_option' ) );
+
+		$settings = Settings::current();
+
+		$this->assertFalse( $settings->isLocked( 'key' ) );
+		$this->assertSame( 'np_option', $settings->key() );
+	}
 }

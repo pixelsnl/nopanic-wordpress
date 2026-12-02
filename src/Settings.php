@@ -201,10 +201,14 @@ final class Settings {
 	/**
 	 * Cleans the submitted settings. Fields that a constant or variable determines keep their saved value.
 	 *
-	 * @param array<string, mixed> $input Submitted values.
+	 * @param mixed $input Submitted values; anything but an array counts as empty.
 	 * @return array<string, mixed>
 	 */
-	public static function sanitize( array $input ): array {
+	public static function sanitize( $input ): array {
+		if ( ! is_array( $input ) ) {
+			$input = array();
+		}
+
 		$stored    = self::stored();
 		$clean     = array();
 		$booleans  = array( 'send_user_email', 'send_request_body', 'report_warnings' );
@@ -293,17 +297,19 @@ final class Settings {
 	 */
 	private static function lookup( string $name ) {
 		if ( defined( $name ) ) {
-			return constant( $name );
+			$constant = constant( $name );
+
+			return is_string( $constant ) && '' === trim( $constant ) ? null : $constant;
 		}
 
 		$value = getenv( $name );
 
-		if ( false !== $value && '' !== $value ) {
+		if ( false !== $value && '' !== trim( $value ) ) {
 			return $value;
 		}
 
 		foreach ( array( $_SERVER, $_ENV ) as $source ) { // phpcs:ignore WordPress.Security.ValidatedSanitizedInput
-			if ( isset( $source[ $name ] ) && is_string( $source[ $name ] ) && '' !== $source[ $name ] ) {
+			if ( isset( $source[ $name ] ) && is_string( $source[ $name ] ) && '' !== trim( $source[ $name ] ) ) {
 				return $source[ $name ];
 			}
 		}
