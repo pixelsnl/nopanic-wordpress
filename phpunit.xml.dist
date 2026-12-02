@@ -1,0 +1,21 @@
+<?xml version="1.0"?>
+<phpunit
+	bootstrap="tests/bootstrap.php"
+	backupGlobals="false"
+	colors="true"
+	convertErrorsToExceptions="true"
+	convertNoticesToExceptions="true"
+	convertWarningsToExceptions="true"
+	convertDeprecationsToExceptions="true"
+	failOnWarning="true"
+	failOnRisky="true"
+>
+	<testsuites>
+		<testsuite name="nopanic">
+			<directory suffix="Test.php">./tests/Integration</directory>
+		</testsuite>
+		<testsuite name="smoke">
+			<directory suffix="Test.php">./tests/Smoke</directory>
+		</testsuite>
+	</testsuites>
+</phpunit>

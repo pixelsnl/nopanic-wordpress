@@ -1,0 +1,57 @@
+{
+    "name": "pixelsnl/nopanic-wordpress",
+    "description": "Reports errors from a WordPress site to NoPanic.",
+    "type": "wordpress-plugin",
+    "license": "GPL-2.0-or-later",
+    "repositories": [
+        {
+            "type": "path",
+            "url": "/Users/dannydehaan/www/nopanic-php-client",
+            "options": {
+                "symlink": false
+            }
+        }
+    ],
+    "require": {
+        "php": ">=7.4",
+        "nopanic/php": "dev-claude/wordpress-support"
+    },
+    "require-dev": {
+        "brianhenryie/strauss": "^0.26",
+        "dealerdirect/phpcodesniffer-composer-installer": "^1.0",
+        "rector/rector": "^2.0",
+        "wp-coding-standards/wpcs": "^3.0"
+    },
+    "extra": {
+        "strauss": {
+            "namespace_prefix": "Pixels\\",
+            "target_directory": "vendor-prefixed",
+            "packages": [
+                "nopanic/php"
+            ],
+            "delete_vendor_packages": false,
+            "exclude_from_copy": {
+                "file_patterns": [
+                    "#/nopanic/php/(vendor|tests|bin|\\.phpunit\\.cache|\\.github)/#"
+                ]
+            }
+        }
+    },
+    "scripts": {
+        "prefix": "vendor/bin/strauss",
+        "downgrade": "vendor/bin/rector process --config=rector.php --no-progress-bar",
+        "build": "php bin/build.php",
+        "test": [
+            "@build",
+            "composer install --working-dir=tests --no-interaction --quiet",
+            "tests/vendor/bin/phpunit"
+        ],
+        "lint": "vendor/bin/phpcs"
+    },
+    "config": {
+        "sort-packages": true,
+        "allow-plugins": {
+            "dealerdirect/phpcodesniffer-composer-installer": true
+        }
+    }
+}

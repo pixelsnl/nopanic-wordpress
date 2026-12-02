@@ -1,0 +1,62 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - '*'
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    name: Build the plugin zip
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.4'
+          tools: composer
+          extensions: zip
+
+      - name: Install dependencies
+        run: composer install --no-interaction --prefer-dist
+
+      - name: Build
+        run: composer build
+
+      - name: Attach the zip to the release
+        uses: softprops/action-gh-release@v2
+        with:
+          files: build/nopanic-*.zip
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: plugin-build
+          path: build/nopanic
+          include-hidden-files: true
+
+  deploy:
+    name: Deploy to WordPress.org
+    # The owner enables this job once the wordpress.org plugin exists and the
+    # SVN_USERNAME and SVN_PASSWORD secrets are set. Change `if: false` to `if: true`.
+    if: false
+    needs: build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: plugin-build
+          path: build/nopanic
+
+      - name: Deploy
+        uses: 10up/action-wordpress-plugin-deploy@stable
+        env:
+          SVN_USERNAME: ${{ secrets.SVN_USERNAME }}
+          SVN_PASSWORD: ${{ secrets.SVN_PASSWORD }}
+          SLUG: nopanic
+          BUILD_DIR: build/nopanic
