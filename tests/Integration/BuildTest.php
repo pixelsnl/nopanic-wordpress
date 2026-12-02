@@ -11,6 +11,7 @@ use FilesystemIterator;
 use RecursiveDirectoryIterator;
 use RecursiveIteratorIterator;
 use WP_UnitTestCase;
+use ZipArchive;
 
 /**
  * Build output tests.
@@ -67,5 +68,38 @@ final class BuildTest extends WP_UnitTestCase {
 	public function test_the_client_version_is_defined(): void {
 		$this->assertTrue( defined( 'NOPANIC_CLIENT_VERSION' ) );
 		$this->assertNotSame( '', NOPANIC_CLIENT_VERSION );
+	}
+
+	/**
+	 * The zip holds only allowlisted entries, no dotfiles and a GPL license.
+	 */
+	public function test_the_zip_contains_only_allowlisted_entries(): void {
+		$zips = glob( dirname( __DIR__, 2 ) . '/build/nopanic-*.zip' );
+		$this->assertNotEmpty( $zips );
+
+		$zip = new ZipArchive();
+		$this->assertTrue( $zip->open( $zips[0] ) );
+
+		$allowed = array( 'nopanic.php', 'uninstall.php', 'readme.txt', 'LICENSE', 'src', 'languages', 'assets', 'vendor-prefixed' );
+		$entries = array();
+
+		$total = $zip->count();
+
+		for ( $index = 0; $index < $total; $index++ ) {
+			$entries[] = (string) $zip->getNameIndex( $index );
+		}
+
+		$this->assertContains( 'nopanic/nopanic.php', $entries );
+		$this->assertContains( 'nopanic/LICENSE', $entries );
+
+		foreach ( $entries as $entry ) {
+			$parts = explode( '/', $entry );
+
+			$this->assertSame( 'nopanic', $parts[0], $entry );
+			$this->assertContains( $parts[1], $allowed, $entry );
+			$this->assertDoesNotMatchRegularExpression( '#(^|/)\.#', $entry );
+		}
+
+		$this->assertStringContainsString( 'GNU GENERAL PUBLIC LICENSE', (string) $zip->getFromName( 'nopanic/LICENSE' ) );
 	}
 }

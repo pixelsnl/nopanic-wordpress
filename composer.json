@@ -20,15 +20,7 @@
         "brianhenryie/strauss": "^0.26",
         "dealerdirect/phpcodesniffer-composer-installer": "^1.0",
         "rector/rector": "^2.0",
-        "wp-coding-standards/wpcs": "^3.0",
-        "wp-phpunit/wp-phpunit": "^6.4",
-        "yoast/phpunit-polyfills": "^2.0|^3.0",
-        "phpunit/phpunit": "^9.6"
-    },
-    "autoload-dev": {
-        "psr-4": {
-            "NoPanic\\WordPress\\Tests\\": "tests/"
-        }
+        "wp-coding-standards/wpcs": "^3.0"
     },
     "extra": {
         "strauss": {
@@ -51,7 +43,8 @@
         "build": "php bin/build.php",
         "test": [
             "@build",
-            "vendor/bin/phpunit"
+            "composer install --working-dir=tests --no-interaction --quiet",
+            "tests/vendor/bin/phpunit"
         ],
         "lint": "vendor/bin/phpcs"
     },

@@ -25,6 +25,10 @@ if [[ $WP_VERSION == 'latest' ]]; then
 	WP_VERSION=$(curl -fsSL https://api.wordpress.org/core/version-check/1.7/ | php -r '$d = json_decode(stream_get_contents(STDIN), true); echo $d["offers"][0]["version"];')
 fi
 
+if [[ $WP_VERSION =~ ^[0-9]+\.[0-9]+$ ]]; then
+	WP_VERSION=$(curl -fsSL https://api.wordpress.org/core/stable-check/1.0/ | php -r '$d = array_keys(json_decode(stream_get_contents(STDIN), true)); $m = array_filter($d, static function ($v) { return 0 === strpos($v, $_SERVER["argv"][1] . "."); }); usort($m, "version_compare"); echo end($m) ?: $_SERVER["argv"][1];' "$WP_VERSION")
+fi
+
 if [[ -z $WP_VERSION ]]; then
 	echo "Could not determine the WordPress version."
 	exit 1
@@ -56,8 +60,12 @@ install_test_suite() {
 	rm -rf "$WP_TESTS_DIR"
 	mkdir -p "$WP_TESTS_DIR"
 
+	local EXTRACT_DIR
+	EXTRACT_DIR=$(mktemp -d)
 	download "https://github.com/WordPress/wordpress-develop/archive/refs/tags/${WP_VERSION}.tar.gz" "$TMPDIR/wordpress-develop.tar.gz"
-	tar --strip-components=3 -zxmf "$TMPDIR/wordpress-develop.tar.gz" -C "$WP_TESTS_DIR" --include='*/tests/phpunit/includes' --include='*/tests/phpunit/data' --include='*/tests/phpunit/includes/*' --include='*/tests/phpunit/data/*'
+	tar --strip-components=1 -zxmf "$TMPDIR/wordpress-develop.tar.gz" -C "$EXTRACT_DIR"
+	cp -R "$EXTRACT_DIR/tests/phpunit/includes" "$EXTRACT_DIR/tests/phpunit/data" "$WP_TESTS_DIR/"
+	rm -rf "$EXTRACT_DIR"
 	download "https://raw.githubusercontent.com/WordPress/wordpress-develop/${WP_VERSION}/wp-tests-config-sample.php" "$WP_TESTS_DIR/wp-tests-config.php"
 
 	WP_CORE_DIR_ESCAPED=$(echo "$WP_CORE_DIR" | sed 's:/\+$::')

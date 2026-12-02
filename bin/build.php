@@ -2,7 +2,7 @@
 /**
  * Builds the distributable plugin: build/nopanic/ and build/nopanic-{version}.zip.
  *
- * Copies the plugin (filtered through .distignore), installs the production
+ * Copies the allowlisted plugin files, installs the production
  * dependencies there, prefixes the client with Strauss, downgrades the prefixed
  * copy to PHP 7.4 with Rector, records the client version, lints every file
  * and zips the result.
@@ -62,38 +62,31 @@ function nopanic_remove( string $path ): void {
 }
 
 /**
- * Copies a directory tree, skipping top level entries that .distignore lists.
+ * Copies a directory tree, leaving out dotfiles.
  *
- * @param string   $from    Source directory.
- * @param string   $to      Target directory.
- * @param string[] $ignored Top level names to skip.
+ * @param string $from Source directory.
+ * @param string $to   Target directory.
  */
-function nopanic_copy( string $from, string $to, array $ignored ): void {
+function nopanic_copy( string $from, string $to ): void {
 	mkdir( $to, 0777, true );
 
 	foreach ( new FilesystemIterator( $from ) as $item ) {
-		if ( in_array( $item->getFilename(), $ignored, true ) ) {
+		if ( 0 === strpos( $item->getFilename(), '.' ) ) {
 			continue;
 		}
 
 		$destination = $to . '/' . $item->getFilename();
 
 		if ( $item->isDir() ) {
-			nopanic_copy( $item->getPathname(), $destination, array() );
+			nopanic_copy( $item->getPathname(), $destination );
 		} else {
 			copy( $item->getPathname(), $destination );
 		}
 	}
 }
 
-$ignored = array_values(
-	array_filter(
-		array_map( 'trim', file( $root . '/.distignore', FILE_IGNORE_NEW_LINES ) ),
-		static function ( string $line ): bool {
-			return '' !== $line && '#' !== $line[0];
-		}
-	)
-);
+// Only these top level entries ever ship; anything else in the working tree is ignored.
+$allowlist = array( 'nopanic.php', 'uninstall.php', 'readme.txt', 'LICENSE', 'src', 'languages', 'assets' );
 
 preg_match( '/^\s*\*\s*Version:\s*(\S+)/m', (string) file_get_contents( $root . '/nopanic.php' ), $matches );
 $version = $matches[1] ?? '';
@@ -104,7 +97,18 @@ if ( '' === $version ) {
 }
 
 nopanic_remove( $target );
-nopanic_copy( $root, $target, $ignored );
+mkdir( $target, 0777, true );
+
+foreach ( $allowlist as $entry ) {
+	$source = $root . '/' . $entry;
+
+	if ( is_dir( $source ) ) {
+		nopanic_copy( $source, $target . '/' . $entry );
+	} elseif ( is_file( $source ) ) {
+		copy( $source, $target . '/' . $entry );
+	}
+}
+
 
 copy( $root . '/composer.json', $target . '/composer.json' );
 copy( $root . '/composer.lock', $target . '/composer.lock' );
@@ -132,7 +136,7 @@ $client_version_file = file_get_contents( $root . '/src/ClientVersion.php' );
 $client_version_file = str_replace( "define( 'NOPANIC_CLIENT_VERSION', 'dev' );", "define( 'NOPANIC_CLIENT_VERSION', " . var_export( $client_version, true ) . ' );', (string) $client_version_file );
 file_put_contents( $target . '/src/ClientVersion.php', $client_version_file );
 
-foreach ( array( 'vendor', 'LICENSE', 'composer.json', 'composer.lock', 'vendor-prefixed/autoload.php', 'vendor-prefixed/composer' ) as $leftover ) {
+foreach ( array( 'vendor', 'composer.json', 'composer.lock', 'vendor-prefixed/autoload.php', 'vendor-prefixed/composer' ) as $leftover ) {
 	nopanic_remove( $target . '/' . $leftover );
 }
 
@@ -161,6 +165,22 @@ if ( true !== $zip->open( $zip_path, ZipArchive::CREATE ) ) {
 foreach ( $files as $file ) {
 	if ( $file->isFile() ) {
 		$zip->addFile( $file->getPathname(), 'nopanic/' . substr( $file->getPathname(), strlen( $target ) + 1 ) );
+	}
+}
+
+$zip->close();
+
+$allowed_top_level = array_merge( $allowlist, array( 'vendor-prefixed' ) );
+$zip               = new ZipArchive();
+$zip->open( $zip_path );
+
+for ( $index = 0; $index < $zip->numFiles; $index++ ) {
+	$entry = (string) $zip->getNameIndex( $index );
+	$parts = explode( '/', $entry );
+
+	if ( 'nopanic' !== $parts[0] || ! in_array( $parts[1] ?? '', $allowed_top_level, true ) || preg_match( '#(^|/)\.#', $entry ) ) {
+		fwrite( STDERR, "Unexpected entry in the zip: {$entry}\n" );
+		exit( 1 );
 	}
 }
 

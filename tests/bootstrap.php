@@ -23,7 +23,7 @@ if ( ! file_exists( $nopanic_tests_dir . '/includes/functions.php' ) ) {
 	exit( 1 );
 }
 
-define( 'WP_TESTS_PHPUNIT_POLYFILLS_PATH', dirname( __DIR__ ) . '/vendor/yoast/phpunit-polyfills' );
+define( 'WP_TESTS_PHPUNIT_POLYFILLS_PATH', __DIR__ . '/vendor/yoast/phpunit-polyfills' );
 
 require_once $nopanic_tests_dir . '/includes/functions.php';
 

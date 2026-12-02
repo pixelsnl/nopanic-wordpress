@@ -1,7 +1,7 @@
 <?php
 /**
  * Plugin Name:       NoPanic
- * Plugin URI:        https://nopanic.dev
+ * Plugin URI:        https://nopanic.app
  * Description:       Reports errors from your WordPress site to NoPanic.
  * Version:           0.1.0
  * Requires at least: 6.4
