@@ -56,6 +56,13 @@ final class ZipTest extends TestCase {
 	private static $server = null;
 
 	/**
+	 * Version of the plugin, from its header.
+	 *
+	 * @var string
+	 */
+	private static $version = '';
+
+	/**
 	 * Port of the site.
 	 *
 	 * @var int
@@ -66,9 +73,13 @@ final class ZipTest extends TestCase {
 	 * Installs WordPress and the zip, or skips the class.
 	 */
 	public static function setUpBeforeClass(): void {
-		$zips = glob( dirname( __DIR__, 2 ) . '/build/nopanic-*.zip' );
+		$root    = dirname( __DIR__, 2 );
+		$version = preg_match( '/^\s*\*\s*Version:\s*(\S+)/m', (string) file_get_contents( $root . '/nopanic.php' ), $found ) ? $found[1] : ''; // phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents
+		$zip     = $root . '/build/nopanic-' . $version . '.zip';
 
-		if ( empty( $zips ) ) {
+		self::$version = $version;
+
+		if ( '' === $version || ! is_file( $zip ) ) {
 			self::markTestSkipped( "The zip is not built yet. Run 'composer build' first." );
 		}
 
@@ -100,7 +111,7 @@ final class ZipTest extends TestCase {
 			array( 'core', 'download', '--force' ),
 			array( 'config', 'create', '--dbname=' . self::$database, '--dbuser=' . self::$db[1], '--dbpass=' . self::$db[2], '--dbhost=' . self::$db[0], '--skip-check' ),
 			array( 'core', 'install', '--url=' . $url, '--title=Smoke', '--admin_user=admin', '--admin_password=' . bin2hex( random_bytes( 8 ) ), '--admin_email=admin@example.org', '--skip-email' ),
-			array( 'plugin', 'install', reset( $zips ), '--activate' ),
+			array( 'plugin', 'install', $zip, '--activate' ),
 		);
 
 		mkdir( self::$directory, 0777, true );
@@ -208,7 +219,7 @@ final class ZipTest extends TestCase {
 		$this->assertSame( 'wordpress', $reports[0]['framework'] ); // phpcs:ignore WordPress.WP.CapitalPDangit.MisspelledInText
 		$this->assertSame( 'Smoke test exception', $reports[0]['exception']['message'] );
 		$this->assertSame( 'production', $reports[0]['stage'] );
-		$this->assertStringStartsWith( 'nopanic/wordpress 0.1.0 (nopanic/php ', $reports[0]['notifier'] );
+		$this->assertStringStartsWith( 'nopanic/wordpress ' . self::$version . ' (nopanic/php ', $reports[0]['notifier'] );
 	}
 
 	/**

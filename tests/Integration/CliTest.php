@@ -263,6 +263,40 @@ final class CliTest extends WP_UnitTestCase {
 	}
 
 	/**
+	 * In a linked worktree on a branch, HEAD is in the worktree and the branch in the main repository.
+	 */
+	public function test_deploy_finds_the_commit_in_a_linked_worktree(): void {
+		if ( '' === trim( (string) shell_exec( 'command -v git' ) ) ) { // phpcs:ignore WordPress.PHP.DiscouragedPHPFunctions.system_calls_shell_exec
+			$this->markTestSkipped( 'git is not installed.' );
+		}
+
+		$directory = $this->directory( true );
+		$worktree  = $this->directory( false ) . '/linked';
+		$head      = trim( (string) shell_exec( 'cd ' . escapeshellarg( $directory ) . ' && git rev-parse HEAD && git worktree add -q -b feature ' . escapeshellarg( $worktree ) . ' 2>&1' ) ); // phpcs:ignore WordPress.PHP.DiscouragedPHPFunctions.system_calls_shell_exec
+		$head      = (string) strtok( $head, "\n" );
+
+		$this->assertFileExists( $worktree . '/.git' );
+		$this->assertFileDoesNotExist( $worktree . '/.git/HEAD' );
+
+		$this->run_command( new Command( $worktree ), 'deploy', array( 'version' => '1.0.0' ) );
+
+		$this->assertSame( $head, json_decode( $this->ingest->requests()[0]['body'], true )['commit'] );
+	}
+
+	/**
+	 * A repository more than two levels above the site is not picked up.
+	 */
+	public function test_deploy_does_not_look_further_than_two_levels_up(): void {
+		$directory = $this->directory( true );
+		$deep      = $directory . '/a/b/c';
+		mkdir( $deep, 0777, true ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_mkdir
+
+		$this->run_command( new Command( $deep ), 'deploy', array( 'version' => '1.0.0' ) );
+
+		$this->assertNull( json_decode( $this->ingest->requests()[0]['body'], true )['commit'] );
+	}
+
+	/**
 	 * Outside a git repository there is no version to fall back on.
 	 */
 	public function test_deploy_without_a_version_is_an_error(): void {

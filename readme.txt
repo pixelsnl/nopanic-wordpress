@@ -137,6 +137,8 @@ This plugin sends error reports to NoPanic, a hosted error monitoring service by
 * the id and roles of the logged in user. The e-mail address of the user is sent only when you switch on "Send the e-mail address of the user";
 * the stage, the version you set in `NOPANIC_APP_VERSION`, and the operating system and the memory limit of the server.
 
+The environment variable `NOPANIC_ENDPOINT` overrides the ingest URL, for example for self-hosting or testing.
+
 Code in a theme or plugin can add more with the `nopanic_context` and `nopanic_before_send` filters, and the site owner decides what that is.
 
 **When.** Only when a project key is set and the current stage is one of the stages that report. A report is then sent when an error occurs on the site: an uncaught exception, a fatal error, a PHP warning (unless you switch that off) or an exception passed to `nopanic_report()`. A report is also sent when you click "Send test report" or run `wp nopanic test`, which sends a test exception, and `wp nopanic deploy` sends the version and commit of a deploy. Nothing is sent in any other case, and nothing is sent without a key.
