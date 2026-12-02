@@ -59,7 +59,7 @@ De plugin bouwt op `nopanic/php` en voegt alleen WordPress kennis toe.
   * Slug `nopanic`, hoofdbestand `nopanic.php`, text domain `nopanic`.
   * Licentie GPL-2.0-or-later, zoals wordpress.org vereist. `nopanic/php` is MIT, en dat is compatibel.
   * Namespace `NoPanic\WordPress\` op `src/`.
-  * De meegeleverde client staat in `vendor-prefixed/` onder `NoPanic\WordPress\Vendor\NoPanic\Client\`.
+  * De meegeleverde client staat in `vendor-prefixed/` onder het voorvoegsel `Pixels\`, dus `Pixels\NoPanic\Client\`, zoals de eigenaar koos. Strauss is alleen de tool die dat voorvoegsel tijdens de build toevoegt.
 * **Composer bij het ontwikkelen:**
   * `nopanic/php` staat in `require`.
   * Tot het pakket op Packagist staat, komt het uit een VCS repository die naar `pixelsnl/nopanic-php-client` wijst.
