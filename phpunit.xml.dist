@@ -14,5 +14,8 @@
 		<testsuite name="nopanic">
 			<directory suffix="Test.php">./tests/Integration</directory>
 		</testsuite>
+		<testsuite name="smoke">
+			<directory suffix="Test.php">./tests/Smoke</directory>
+		</testsuite>
 	</testsuites>
 </phpunit>

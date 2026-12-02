@@ -146,7 +146,7 @@ final class SettingsPage {
 					self::render_checkbox( $field, $settings->sendRequestBody(), $locked, __( 'Include the body of the request in reports. Sensitive fields are censored.', 'nopanic' ) );
 					break;
 				case 'report_warnings':
-					self::render_checkbox( $field, $settings->reportWarnings(), $locked, __( 'Report PHP warnings and notices, not only fatal errors and uncaught exceptions.', 'nopanic' ) );
+					self::render_checkbox( $field, $settings->reportWarnings(), $locked, __( 'Report PHP warnings, not only fatal errors and uncaught exceptions.', 'nopanic' ) );
 					echo '<p class="description">' . esc_html__( 'Warnings from third-party plugins count towards your monthly quota at NoPanic. Switch this off to report only fatal errors and uncaught exceptions.', 'nopanic' ) . '</p>';
 					break;
 			}

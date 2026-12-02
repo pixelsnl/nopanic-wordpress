@@ -18,7 +18,7 @@ use WP_CLI;
 final class Command {
 
 	/**
-	 * The directory where git runs.
+	 * The directory where the git repository is looked for.
 	 *
 	 * @var string
 	 */
@@ -27,7 +27,7 @@ final class Command {
 	/**
 	 * Makes the command.
 	 *
-	 * @param string|null $working_directory Where git runs; the directory of ABSPATH when null.
+	 * @param string|null $working_directory Where the git repository is looked for; ABSPATH when null.
 	 */
 	public function __construct( ?string $working_directory = null ) {
 		$this->working_directory = null === $working_directory ? ABSPATH : $working_directory;
@@ -97,7 +97,7 @@ final class Command {
 				$version = $this->option( $assoc_args, 'version' );
 
 				if ( null === $version ) {
-					$version = is_string( $options['applicationVersion'] ) && '' !== $options['applicationVersion'] ? $options['applicationVersion'] : $this->git( array( 'rev-parse', '--short', 'HEAD' ) );
+					$version = is_string( $options['applicationVersion'] ) && '' !== $options['applicationVersion'] ? $options['applicationVersion'] : $this->short_commit();
 				}
 
 				if ( null === $version ) {
@@ -107,7 +107,7 @@ final class Command {
 					);
 				} else {
 					$commit = $this->option( $assoc_args, 'commit' );
-					$result = Diagnostics::sendDeploy( $settings, $version, null === $commit ? $this->git( array( 'rev-parse', 'HEAD' ) ) : $commit );
+					$result = Diagnostics::sendDeploy( $settings, $version, null === $commit ? $this->git_head() : $commit );
 				}
 			}
 		} catch ( Throwable $e ) {
@@ -150,42 +150,122 @@ final class Command {
 	}
 
 	/**
-	 * Runs git in the working directory.
+	 * The first seven characters of the commit, like git's short hash.
 	 *
-	 * @param string[] $arguments Arguments after `git`.
-	 * @return string|null The output, or null when git failed or printed nothing.
+	 * @return string|null
 	 */
-	private function git( array $arguments ): ?string {
-		set_error_handler( // phpcs:ignore WordPress.PHP.DevelopmentFunctions.error_log_set_error_handler
-			static function (): bool {
-				return true;
+	private function short_commit(): ?string {
+		$commit = $this->git_head();
+
+		return null === $commit ? null : substr( $commit, 0, 7 );
+	}
+
+	/**
+	 * The commit that HEAD points to, read from the .git directory without running git. Looks in the
+	 * working directory and above it, so a site in a subfolder of its repository works too.
+	 *
+	 * @return string|null The 40 character hash, or null outside a git repository.
+	 */
+	private function git_head(): ?string {
+		$directory = rtrim( wp_normalize_path( $this->working_directory ), '/' );
+
+		for ( $level = 0; $level < 8 && '' !== $directory; $level++ ) {
+			$git_directory = $this->git_directory( $directory . '/.git' );
+
+			if ( null !== $git_directory ) {
+				return $this->resolve_head( $git_directory );
 			}
-		);
 
-		try {
-			$process = proc_open( // phpcs:ignore WordPress.PHP.DiscouragedPHPFunctions.system_calls_proc_open
-				array_merge( array( 'git' ), $arguments ),
-				array(
-					0 => array( 'file', '/dev/null', 'r' ),
-					1 => array( 'pipe', 'w' ),
-					2 => array( 'file', '/dev/null', 'w' ),
-				),
-				$pipes,
-				$this->working_directory
-			);
+			$parent = dirname( $directory );
 
-			if ( ! is_resource( $process ) ) {
-				return null;
+			if ( $parent === $directory ) {
+				break;
 			}
 
-			$output = trim( (string) stream_get_contents( $pipes[1] ) );
-			fclose( $pipes[1] ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_fclose
-
-			return 0 === proc_close( $process ) && '' !== $output ? $output : null;
-		} catch ( Throwable $e ) {
-			return null;
-		} finally {
-			restore_error_handler();
+			$directory = $parent;
 		}
+
+		return null;
+	}
+
+	/**
+	 * The git directory behind a `.git` entry: the folder itself, or the target of a `gitdir:` file
+	 * as worktrees and submodules have.
+	 *
+	 * @param string $entry Path of the `.git` entry.
+	 * @return string|null
+	 */
+	private function git_directory( string $entry ): ?string {
+		if ( is_dir( $entry ) ) {
+			return $entry;
+		}
+
+		$contents = $this->read( $entry );
+
+		if ( null === $contents || 0 !== strpos( $contents, 'gitdir:' ) ) {
+			return null;
+		}
+
+		$target = trim( substr( $contents, 7 ) );
+
+		if ( '' === $target ) {
+			return null;
+		}
+
+		$target = path_is_absolute( $target ) ? $target : dirname( $entry ) . '/' . $target;
+
+		return is_dir( $target ) ? $target : null;
+	}
+
+	/**
+	 * Follows HEAD to a commit hash.
+	 *
+	 * @param string $git_directory The git directory.
+	 * @return string|null
+	 */
+	private function resolve_head( string $git_directory ): ?string {
+		$head = $this->read( $git_directory . '/HEAD' );
+
+		if ( null === $head ) {
+			return null;
+		}
+
+		if ( 1 === preg_match( '/^[0-9a-f]{40}$/', $head ) ) {
+			return $head;
+		}
+
+		if ( 1 !== preg_match( '#^ref:\s*(refs/[A-Za-z0-9._/-]+)$#', $head, $matches ) || false !== strpos( $matches[1], '..' ) ) {
+			return null;
+		}
+
+		$reference = $this->read( $git_directory . '/' . $matches[1] );
+
+		if ( null !== $reference && 1 === preg_match( '/^[0-9a-f]{40}$/', $reference ) ) {
+			return $reference;
+		}
+
+		$packed = $this->read( $git_directory . '/packed-refs' );
+
+		if ( null !== $packed && 1 === preg_match( '/^([0-9a-f]{40}) ' . preg_quote( $matches[1], '/' ) . '$/m', $packed, $found ) ) {
+			return $found[1];
+		}
+
+		return null;
+	}
+
+	/**
+	 * The trimmed contents of a small local file, or null when it cannot be read.
+	 *
+	 * @param string $file Absolute path.
+	 * @return string|null
+	 */
+	private function read( string $file ): ?string {
+		if ( ! is_file( $file ) || ! is_readable( $file ) ) {
+			return null;
+		}
+
+		$contents = file_get_contents( $file ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents
+
+		return false === $contents ? null : trim( $contents );
 	}
 }

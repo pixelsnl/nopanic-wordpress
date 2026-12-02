@@ -234,6 +234,35 @@ final class CliTest extends WP_UnitTestCase {
 	}
 
 	/**
+	 * A branch that git packed (git gc) is found in packed-refs.
+	 */
+	public function test_deploy_finds_the_commit_of_a_packed_branch(): void {
+		$directory = $this->directory( true );
+		$head      = trim( (string) shell_exec( 'cd ' . escapeshellarg( $directory ) . ' && git pack-refs --all && git rev-parse HEAD' ) ); // phpcs:ignore WordPress.PHP.DiscouragedPHPFunctions.system_calls_shell_exec
+
+		$this->assertFileExists( $directory . '/.git/packed-refs' );
+		$this->assertSame( array(), glob( $directory . '/.git/refs/heads/*' ) );
+
+		$this->run_command( new Command( $directory ), 'deploy', array( 'version' => '1.0.0' ) );
+
+		$this->assertSame( $head, json_decode( $this->ingest->requests()[0]['body'], true )['commit'] );
+	}
+
+	/**
+	 * A detached HEAD holds the hash itself, and a site in a subfolder of its repository finds the repository above it.
+	 */
+	public function test_deploy_finds_a_detached_head_from_a_subfolder(): void {
+		$directory = $this->directory( true );
+		$head      = trim( (string) shell_exec( 'cd ' . escapeshellarg( $directory ) . ' && git rev-parse HEAD && git checkout -q --detach' ) ); // phpcs:ignore WordPress.PHP.DiscouragedPHPFunctions.system_calls_shell_exec
+		$subfolder = $directory . '/web/wp';
+		mkdir( $subfolder, 0777, true ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_mkdir
+
+		$this->run_command( new Command( $subfolder ), 'deploy', array( 'version' => '1.0.0' ) );
+
+		$this->assertSame( $head, json_decode( $this->ingest->requests()[0]['body'], true )['commit'] );
+	}
+
+	/**
 	 * Outside a git repository there is no version to fall back on.
 	 */
 	public function test_deploy_without_a_version_is_an_error(): void {
