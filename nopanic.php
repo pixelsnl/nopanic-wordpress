@@ -1,0 +1,26 @@
+<?php
+/**
+ * Plugin Name:       NoPanic
+ * Plugin URI:        https://nopanic.dev
+ * Description:       Reports errors from your WordPress site to NoPanic.
+ * Version:           0.1.0
+ * Requires at least: 6.4
+ * Requires PHP:      7.4
+ * Author:            Pixels
+ * Author URI:        https://pixels.nl
+ * License:           GPL-2.0-or-later
+ * License URI:       https://www.gnu.org/licenses/gpl-2.0.html
+ * Text Domain:       nopanic
+ *
+ * @package NoPanic
+ */
+
+if ( ! defined( 'ABSPATH' ) ) {
+	return;
+}
+
+require_once __DIR__ . '/src/ClientVersion.php';
+require_once __DIR__ . '/src/Autoloader.php';
+
+\NoPanic\WordPress\Autoloader::register( __DIR__ );
+\NoPanic\WordPress\Plugin::boot();
